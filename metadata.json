@@ -1,0 +1,6 @@
+{
+  "name": "SunuMarket Sénégal",
+  "description": "Place de marché sénégalaise et tableau de bord vendeur pour gérer produits, commandes et paiements Mobile Money.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,225 @@
+{
+  "entities": {
+    "MarketplaceConfig": {
+      "title": "MarketplaceConfig",
+      "description": "Configuration globale de la plateforme de shopping.",
+      "type": "object",
+      "properties": {
+        "appName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "heroHeadline": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "heroSubheadline": { "type": "string", "minLength": 1, "maxLength": 320 },
+        "accentTheme": { "type": "string", "enum": ["orange", "emerald", "blue", "stone"] },
+        "commissionRate": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["appName", "heroHeadline", "heroSubheadline", "accentTheme", "commissionRate", "updatedAt"]
+    },
+    "StorePublic": {
+      "title": "StorePublic",
+      "description": "Profil public d'une boutique vendeur (sans PII).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "ownerId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "storeName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "storeName", "city", "description", "createdAt"]
+    },
+    "StorePrivatePayout": {
+      "title": "StorePrivatePayout",
+      "description": "Coordonnées privées de paiement Mobile Money et nom du gérant.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "wavePhone": { "type": "string", "maxLength": 30 },
+        "orangeMoneyPhone": { "type": "string", "maxLength": 30 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerName", "wavePhone", "orangeMoneyPhone", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Article mis en vente par un vendeur.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "sku": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": {
+          "type": "string",
+          "enum": ["Électronique", "Mode & Beauté", "Maison & Cuisine", "Accessoires"]
+        },
+        "priceFcfa": { "type": "number" },
+        "compareAtFcfa": { "type": "number" },
+        "stock": { "type": "number" },
+        "storeId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "ownerId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "sellerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 1200 },
+        "imageUrl": { "type": "string", "maxLength": 120000 },
+        "visualVariant": { "type": "string", "enum": ["watch", "bag", "lamp", "speaker"] },
+        "active": { "type": "boolean" },
+        "salesCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "sku",
+        "title",
+        "category",
+        "priceFcfa",
+        "stock",
+        "storeId",
+        "ownerId",
+        "sellerName",
+        "city",
+        "description",
+        "active",
+        "salesCount",
+        "createdAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Commande client passée auprès d'une boutique.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "reference": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "storeId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "sellerOwnerId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "sellerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "buyerId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "customerPhone": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "district": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "itemsCount": { "type": "number" },
+        "itemsSummary": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "subtotalFcfa": { "type": "number" },
+        "deliveryFeeFcfa": { "type": "number" },
+        "totalFcfa": { "type": "number" },
+        "commissionFcfa": { "type": "number" },
+        "netSellerFcfa": { "type": "number" },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["Wave", "Orange Money", "Free Money", "Paiement à la livraison"]
+        },
+        "paymentStatus": { "type": "string", "enum": ["encaisse", "en_attente", "rembourse"] },
+        "status": {
+          "type": "string",
+          "enum": ["en_attente", "en_preparation", "expediee", "livree", "annulee"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "reference",
+        "storeId",
+        "sellerOwnerId",
+        "sellerName",
+        "buyerId",
+        "customerName",
+        "customerPhone",
+        "city",
+        "district",
+        "itemsCount",
+        "itemsSummary",
+        "subtotalFcfa",
+        "deliveryFeeFcfa",
+        "totalFcfa",
+        "commissionFcfa",
+        "netSellerFcfa",
+        "paymentMethod",
+        "paymentStatus",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderLineItem": {
+      "title": "OrderLineItem",
+      "description": "Ligne d'article dans une sous-collection d'une commande.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "unitPriceFcfa": { "type": "number" },
+        "quantity": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 120000 },
+        "visualVariant": { "type": "string", "enum": ["watch", "bag", "lamp", "speaker"] }
+      },
+      "required": ["productId", "title", "unitPriceFcfa", "quantity"]
+    },
+    "LedgerTransaction": {
+      "title": "LedgerTransaction",
+      "description": "Mouvement financier de vente ou retrait Mobile Money pour une boutique.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "reference": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "storeId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "sellerOwnerId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "orderId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "orderReference": { "type": "string", "maxLength": 40 },
+        "type": { "type": "string", "enum": ["vente", "commission", "retrait"] },
+        "label": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "channel": {
+          "type": "string",
+          "enum": ["Wave", "Orange Money", "Free Money", "Paiement à la livraison", "Virement bancaire"]
+        },
+        "amountFcfa": { "type": "number" },
+        "status": { "type": "string", "enum": ["valide", "en_cours"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "reference",
+        "storeId",
+        "sellerOwnerId",
+        "type",
+        "label",
+        "channel",
+        "amountFcfa",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/marketplaceConfig/{configId}": {
+      "schema": { "$ref": "#/entities/MarketplaceConfig" },
+      "description": "Configuration globale de l'application de shopping."
+    },
+    "/stores/{storeId}": {
+      "schema": { "$ref": "#/entities/StorePublic" },
+      "description": "Boutiques publiques des vendeurs."
+    },
+    "/stores/{storeId}/private/payoutInfo": {
+      "schema": { "$ref": "#/entities/StorePrivatePayout" },
+      "description": "Coordonnées privées de retrait Mobile Money du vendeur."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Catalogue public et gestion des articles par vendeur."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Commandes clients rattachées à un acheteur et à un vendeur."
+    },
+    "/orders/{orderId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/OrderLineItem" },
+      "description": "Articles commandés en sous-collection pour éviter les tableaux illimités."
+    },
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/LedgerTransaction" },
+      "description": "Journal financier des encaissements et virements vendeurs."
+    }
+  }
+}
