@@ -95,6 +95,7 @@ export default function App() {
             selectedCategory={selectedCategory}
             onSelectCategory={setSelectedCategory}
             onAddToCart={addToCart}
+            onDeleteProduct={deleteProduct}
             onOpenSellerDashboard={() => setViewMode('seller')}
             onOpenAddFirstProduct={() => {
               setSellerSection('products');

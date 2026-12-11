@@ -8,6 +8,7 @@ import {
   Search,
   SlidersHorizontal,
   Store,
+  Trash2,
   X,
 } from 'lucide-react';
 import { HERO_IMAGE_URL } from '../data/seed';
@@ -30,6 +31,7 @@ interface StorefrontViewProps {
   selectedCategory: ProductCategory | 'Tous';
   onSelectCategory: (cat: ProductCategory | 'Tous') => void;
   onAddToCart: (productId: string, quantity?: number) => void;
+  onDeleteProduct?: (productId: string) => Promise<void>;
   onOpenSellerDashboard: () => void;
   onOpenAddFirstProduct: () => void;
   onOpenCreateSeller: () => void;
@@ -60,6 +62,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   selectedCategory,
   onSelectCategory,
   onAddToCart,
+  onDeleteProduct,
   onOpenSellerDashboard,
   onOpenAddFirstProduct,
   onOpenCreateSeller,
@@ -71,6 +74,9 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
   const [modalQty, setModalQty] = useState(1);
   const [justAddedId, setJustAddedId] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [cardConfirmId, setCardConfirmId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const visibleProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -106,6 +112,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const openModal = (product: Product) => {
     setActiveProduct(product);
     setModalQty(1);
+    setConfirmDelete(false);
+    setDeleting(false);
   };
 
   const btnAccentClass = PRIMARY_BTN[config.accentTheme];
@@ -376,23 +384,52 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         )}
                       </div>
 
-                      <button
-                        type="button"
-                        disabled={outOfStock}
-                        onClick={(e) => handleQuickAdd(e, product.id)}
-                        className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                          isAdded ? 'bg-emerald-700 text-white' : btnAccentClass
-                        }`}
-                      >
-                        {isAdded ? (
-                          <span className="inline-flex items-center gap-1">
-                            <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                            Ajouté
-                          </span>
-                        ) : (
-                          'Ajouter'
+                      <div className="flex items-center gap-2 shrink-0">
+                        {isAdmin && onDeleteProduct && (
+                          <button
+                            type="button"
+                            onClick={async (e) => {
+                              e.stopPropagation();
+                              if (cardConfirmId !== product.id) {
+                                setCardConfirmId(product.id);
+                                return;
+                              }
+                              setDeleting(true);
+                              try {
+                                await onDeleteProduct(product.id);
+                                setCardConfirmId(null);
+                              } finally {
+                                setDeleting(false);
+                              }
+                            }}
+                            aria-label={`Supprimer ${product.title}`}
+                            className={`px-2.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                              cardConfirmId === product.id
+                                ? 'bg-red-600 text-white hover:bg-red-700'
+                                : 'bg-red-50 text-red-700 hover:bg-red-100'
+                            }`}
+                          >
+                            {cardConfirmId === product.id ? 'Confirmer' : <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
+                          </button>
                         )}
-                      </button>
+                        <button
+                          type="button"
+                          disabled={outOfStock}
+                          onClick={(e) => handleQuickAdd(e, product.id)}
+                          className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                            isAdded ? 'bg-emerald-700 text-white' : btnAccentClass
+                          }`}
+                        >
+                          {isAdded ? (
+                            <span className="inline-flex items-center gap-1">
+                              <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                              Ajouté
+                            </span>
+                          ) : (
+                            'Ajouter'
+                          )}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </article>
@@ -447,7 +484,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           aria-labelledby="pdp-title"
         >
           <div
-            className="bg-white rounded-xl max-w-3xl w-full overflow-hidden border border-stone-200 shadow-xl grid grid-cols-1 md:grid-cols-2"
+            className="bg-white rounded-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto border border-stone-200 shadow-xl grid grid-cols-1 md:grid-cols-2"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="aspect-[4/3] md:aspect-auto bg-stone-100">
@@ -560,6 +597,48 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   Ajouter au panier
                 </button>
               </div>
+
+              {isAdmin && onDeleteProduct && (
+                <div className="pt-3 border-t border-stone-100 flex items-center justify-between gap-3">
+                  {!confirmDelete ? (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(true)}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-red-600 hover:text-red-700 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Supprimer ce produit (Admin)</span>
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-2 w-full">
+                      <button
+                        type="button"
+                        disabled={deleting}
+                        onClick={async () => {
+                          setDeleting(true);
+                          try {
+                            await onDeleteProduct(activeProduct.id);
+                            setActiveProduct(null);
+                          } finally {
+                            setDeleting(false);
+                          }
+                        }}
+                        className="px-3 py-1.5 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-md cursor-pointer disabled:opacity-50"
+                      >
+                        {deleting ? 'Suppression...' : 'Confirmer la suppression'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={deleting}
+                        onClick={() => setConfirmDelete(false)}
+                        className="px-3 py-1.5 text-xs font-medium text-stone-600 bg-stone-100 hover:bg-stone-200 rounded-md cursor-pointer"
+                      >
+                        Annuler
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>
