@@ -72,7 +72,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAFAF9] text-stone-900">
+    <div className="min-h-screen flex flex-col bg-[#FAF5F2] text-[#141210]">
       <TopBar
         appName={marketplaceConfig.appName}
         accentTheme={marketplaceConfig.accentTheme}

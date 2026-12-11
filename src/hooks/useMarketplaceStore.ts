@@ -98,6 +98,20 @@ function mapProductDoc(id: string, data: Record<string, unknown>): Product {
     sku: String(data.sku || ''),
     title: String(data.title || ''),
     category: data.category as Product['category'],
+    subCategory:
+      typeof data.subCategory === 'string' && data.subCategory.trim()
+        ? data.subCategory
+        : undefined,
+    targetAudience:
+      data.targetAudience === 'Femme' ||
+      data.targetAudience === 'Homme' ||
+      data.targetAudience === 'Unisexe'
+        ? data.targetAudience
+        : undefined,
+    sizes:
+      typeof data.sizes === 'string' && data.sizes.trim()
+        ? data.sizes
+        : undefined,
     priceFcfa: Number(data.priceFcfa || 0),
     compareAtFcfa:
       typeof data.compareAtFcfa === 'number' ? data.compareAtFcfa : undefined,
@@ -987,6 +1001,15 @@ export function useMarketplaceStore() {
         createdAt: serverTimestamp(),
       };
 
+      if (input.subCategory && input.subCategory.trim()) {
+        payload.subCategory = input.subCategory.trim().slice(0, 60);
+      }
+      if (input.targetAudience) {
+        payload.targetAudience = input.targetAudience;
+      }
+      if (input.sizes && input.sizes.trim()) {
+        payload.sizes = input.sizes.trim().slice(0, 60);
+      }
       if (input.brandOrOrigin && input.brandOrOrigin.trim()) {
         payload.brandOrOrigin = input.brandOrOrigin.trim().slice(0, 80);
       }
@@ -1018,6 +1041,23 @@ export function useMarketplaceStore() {
     if (patch.sku !== undefined) updateData.sku = patch.sku.trim().slice(0, 40);
     if (patch.title !== undefined) updateData.title = patch.title.trim().slice(0, 140);
     if (patch.category !== undefined) updateData.category = patch.category;
+    if ('subCategory' in patch) {
+      updateData.subCategory =
+        patch.subCategory && patch.subCategory.trim()
+          ? patch.subCategory.trim().slice(0, 60)
+          : deleteField();
+    }
+    if ('targetAudience' in patch) {
+      updateData.targetAudience = patch.targetAudience
+        ? patch.targetAudience
+        : deleteField();
+    }
+    if ('sizes' in patch) {
+      updateData.sizes =
+        patch.sizes && patch.sizes.trim()
+          ? patch.sizes.trim().slice(0, 60)
+          : deleteField();
+    }
     if (patch.priceFcfa !== undefined)
       updateData.priceFcfa = Math.max(100, Math.round(patch.priceFcfa));
     if ('compareAtFcfa' in patch) {

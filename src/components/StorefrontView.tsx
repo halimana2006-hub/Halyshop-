@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
-  AlertTriangle,
   ArrowRight,
   BadgeCheck,
   Check,
@@ -19,7 +18,12 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { HERO_IMAGE_URL } from '../data/seed';
+import {
+  matchesSheinDepartment,
+  SHEIN_DEPARTMENTS,
+  SHEIN_SHELF_BOXES,
+  SheinShelfBox,
+} from '../data/catalog';
 import {
   AccentTheme,
   AntiScamReportReason,
@@ -27,6 +31,7 @@ import {
   Product,
   ProductCategory,
   SellerProfile,
+  TargetAudience,
 } from '../types';
 import { formatFcfa } from '../utils/format';
 import { ProductVisual } from './ProductVisual';
@@ -54,41 +59,6 @@ interface StorefrontViewProps {
   onOpenCustomizeApp: () => void;
 }
 
-const CATEGORIES: (ProductCategory | 'Tous')[] = [
-  'Tous',
-  'Électronique',
-  'Mode & Beauté',
-  'Maison & Cuisine',
-  'Accessoires',
-];
-
-const CATEGORY_TILES: {
-  category: ProductCategory;
-  subtitle: string;
-  imageUrl: string;
-}[] = [
-  {
-    category: 'Mode & Beauté',
-    subtitle: 'Prêt-à-porter & soins neufs',
-    imageUrl: '/src/assets/images/product_boubou_brode_1796930822068.jpg',
-  },
-  {
-    category: 'Électronique',
-    subtitle: 'Tech & audio scellés',
-    imageUrl: '/src/assets/images/product_smartphone_pro_1796930821898.jpg',
-  },
-  {
-    category: 'Maison & Cuisine',
-    subtitle: 'Équipement neuf maison',
-    imageUrl: '/src/assets/images/product_cafetiere_design_1796930822499.jpg',
-  },
-  {
-    category: 'Accessoires',
-    subtitle: 'Beauté, coffrets & extras',
-    imageUrl: '/src/assets/images/product_karite_coffret_1796930822546.jpg',
-  },
-];
-
 const REPORT_REASONS: { value: AntiScamReportReason; label: string }[] = [
   { value: 'article_utilise', label: 'Article déjà utilisé / occasion (interdit)' },
   { value: 'contrefacon_ou_arnaque', label: 'Contrefaçon, faux visuel ou arnaque' },
@@ -97,11 +67,13 @@ const REPORT_REASONS: { value: AntiScamReportReason; label: string }[] = [
 ];
 
 const PRIMARY_BTN: Record<AccentTheme, string> = {
-  orange: 'bg-orange-600 hover:bg-orange-700 text-white',
+  orange: 'bg-[#C81E4B] hover:bg-[#A6173D] text-white',
   emerald: 'bg-emerald-700 hover:bg-emerald-800 text-white',
   blue: 'bg-blue-700 hover:bg-blue-800 text-white',
-  stone: 'bg-stone-900 hover:bg-stone-800 text-white',
+  stone: 'bg-[#141210] hover:bg-stone-800 text-white',
 };
+
+const HERO_FASHION_BANNER = '/src/assets/images/shein_hero_fashion_1797000207014.jpg';
 
 export const StorefrontView: React.FC<StorefrontViewProps> = ({
   config,
@@ -122,6 +94,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   onOpenCustomizeApp,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedSubCategory, setSelectedSubCategory] = useState<string>('Tous');
+  const [selectedAudience, setSelectedAudience] = useState<TargetAudience | 'Tous'>('Tous');
   const [selectedStoreId, setSelectedStoreId] = useState<string>('tous');
   const [onlyVerifiedSellers, setOnlyVerifiedSellers] = useState(false);
   const [sortBy, setSortBy] = useState<'popular' | 'price_asc' | 'price_desc'>('popular');
@@ -153,19 +127,67 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     [sellers]
   );
 
+  // Shelf boxes filtered by current department (or all 12 SHEIN boxes when "Tous")
+  const visibleShelfBoxes = useMemo(() => {
+    if (selectedCategory === 'Tous') return SHEIN_SHELF_BOXES;
+    const filtered = SHEIN_SHELF_BOXES.filter((box) =>
+      matchesSheinDepartment(box.category, selectedCategory, box.subCategory)
+    );
+    return filtered.length > 0 ? filtered : SHEIN_SHELF_BOXES;
+  }, [selectedCategory]);
+
+  // Helper to match a product against a SHEIN shelf box (using subCategory or title keywords for legacy products)
+  const productMatchesBox = (p: Product, box: SheinShelfBox) => {
+    if (p.subCategory && p.subCategory.toLowerCase() === box.subCategory.toLowerCase()) {
+      return true;
+    }
+    const hay = `${p.title} ${p.description}`.toLowerCase();
+    if (box.keywords.some((kw) => hay.includes(kw))) {
+      return true;
+    }
+    return false;
+  };
+
   const visibleProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const activeBox =
+      selectedSubCategory !== 'Tous'
+        ? SHEIN_SHELF_BOXES.find((b) => b.subCategory === selectedSubCategory)
+        : undefined;
+
     const list = products.filter((p) => {
       if (!p.active) return false;
       const store = storeMap.get(p.storeId);
       if (store?.verificationStatus === 'suspendu') return false;
       if (onlyVerifiedSellers && store?.verificationStatus !== 'verifie') return false;
-      if (selectedCategory !== 'Tous' && p.category !== selectedCategory) return false;
+
+      if (!matchesSheinDepartment(p.category, selectedCategory, p.subCategory)) {
+        return false;
+      }
+
+      if (selectedSubCategory !== 'Tous') {
+        if (activeBox) {
+          if (!productMatchesBox(p, activeBox)) return false;
+        } else if (p.subCategory !== selectedSubCategory) {
+          return false;
+        }
+      }
+
+      if (
+        selectedAudience !== 'Tous' &&
+        p.targetAudience &&
+        p.targetAudience !== 'Unisexe' &&
+        p.targetAudience !== selectedAudience
+      ) {
+        return false;
+      }
+
       if (selectedStoreId !== 'tous' && p.storeId !== selectedStoreId) return false;
       if (!q) return true;
       return (
         p.title.toLowerCase().includes(q) ||
         p.category.toLowerCase().includes(q) ||
+        (p.subCategory && p.subCategory.toLowerCase().includes(q)) ||
         p.city.toLowerCase().includes(q) ||
         p.sellerName.toLowerCase().includes(q) ||
         (p.brandOrOrigin && p.brandOrOrigin.toLowerCase().includes(q))
@@ -181,11 +203,28 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     products,
     storeMap,
     onlyVerifiedSellers,
-    searchQuery,
     selectedCategory,
+    selectedSubCategory,
+    selectedAudience,
     selectedStoreId,
+    searchQuery,
     sortBy,
   ]);
+
+  const handleSelectDepartment = (cat: ProductCategory | 'Tous') => {
+    onSelectCategory(cat);
+    setSelectedSubCategory('Tous');
+  };
+
+  const handleSelectShelfBox = (box: SheinShelfBox) => {
+    if (selectedSubCategory === box.subCategory) {
+      setSelectedSubCategory('Tous');
+    } else {
+      onSelectCategory(box.category);
+      setSelectedSubCategory(box.subCategory);
+    }
+    document.getElementById('catalogue')?.scrollIntoView({ behavior: 'smooth' });
+  };
 
   const handleQuickAdd = (e: React.MouseEvent, productId: string) => {
     e.stopPropagation();
@@ -235,9 +274,9 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const btnAccentClass = PRIMARY_BTN[config.accentTheme];
 
   return (
-    <div className="pb-20">
-      {/* Slim Buyer Protection & Anti-Scam Strip (Shein/Alibaba Assurance Bar) */}
-      <div className="bg-stone-900 text-stone-100 border-b border-stone-800">
+    <div className="pb-20 bg-gradient-to-b from-[#F5E7E1] via-[#FAF5F2] to-[#FAF5F2]">
+      {/* Slim Top Anti-Scam Assurance Strip */}
+      <div className="bg-[#141210] text-stone-100 border-b border-stone-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-[11px] sm:text-xs">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-medium">
             <span className="inline-flex items-center gap-1.5 text-emerald-400">
@@ -246,8 +285,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             </span>
             <span className="text-stone-500 hidden sm:inline">·</span>
             <span className="inline-flex items-center gap-1.5">
-              <PackageCheck className="w-3.5 h-3.5 text-stone-400 shrink-0" aria-hidden="true" />
-              Stock propre aux vendeurs
+              <PackageCheck className="w-3.5 h-3.5 text-rose-300 shrink-0" aria-hidden="true" />
+              Vêtements, Chaussures &amp; Stock Propre
             </span>
             <span className="text-stone-500 hidden md:inline">·</span>
             <span className="hidden md:inline-flex items-center gap-1.5">
@@ -255,16 +294,16 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               Paiement protégé en séquestre jusqu&apos;à livraison
             </span>
           </div>
-          <span className="text-stone-400 font-mono">
+          <span className="text-rose-200 font-mono">
             Zéro occasion · Zéro arnaque
           </span>
         </div>
       </div>
 
-      {/* Section 1: Shein / Alibaba Hybrid Commerce Header & Visual Hero */}
-      <section className="bg-white border-b border-stone-200">
+      {/* Section 1: SHEIN-Style Search Bar & Luminous Lookbook Hero */}
+      <section className="border-b border-[#EADFD9] bg-gradient-to-b from-[#F8ECE7] to-[#FAF5F2]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 space-y-6">
-          {/* Alibaba-style Search Bar + Quick Seller Actions */}
+          {/* Search Bar + Audience Filter + Seller Actions */}
           <div className="flex flex-col lg:flex-row lg:items-center gap-3">
             <div className="relative flex-1">
               <Search
@@ -275,24 +314,41 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Rechercher un article neuf, une marque, un vendeur ou une ville..."
+                placeholder="Rechercher chemises, pantalons, jogging, chaussures, robes..."
                 aria-label="Rechercher un produit sur la plateforme"
-                className="w-full pl-10 pr-4 py-2.5 text-base sm:text-sm bg-stone-50 border-2 border-stone-900 rounded-lg text-stone-900 placeholder:text-stone-400 focus:outline-none focus:bg-white"
+                className="w-full pl-10 pr-4 py-2.5 text-base sm:text-sm bg-white border-2 border-[#141210] rounded-lg text-[#141210] placeholder:text-stone-400 focus:outline-none focus:border-[#C81E4B]"
               />
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <div className="inline-flex items-center bg-white border border-[#E5D7D0] rounded-lg p-1">
+                {(['Tous', 'Femme', 'Homme'] as const).map((aud) => (
+                  <button
+                    key={aud}
+                    type="button"
+                    onClick={() => setSelectedAudience(aud)}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                      selectedAudience === aud
+                        ? 'bg-[#141210] text-white'
+                        : 'text-stone-600 hover:text-[#141210]'
+                    }`}
+                  >
+                    {aud}
+                  </button>
+                ))}
+              </div>
+
               <button
                 type="button"
                 onClick={onOpenCreateSeller}
                 className={`px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${btnAccentClass}`}
               >
-                Vendre mes produits neufs
+                Vendre mes articles neufs
               </button>
               <button
                 type="button"
                 onClick={onOpenSellerDashboard}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs sm:text-sm font-semibold text-stone-800 bg-stone-100 hover:bg-stone-200 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-[#141210] bg-white border border-[#E5D7D0] hover:border-[#141210] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Store className="w-4 h-4" aria-hidden="true" />
                 <span>Espace vendeur</span>
@@ -301,7 +357,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenCustomizeApp}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-stone-700 border border-stone-200 hover:border-stone-300 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2.5 text-xs sm:text-sm font-medium text-stone-700 bg-white border border-[#E5D7D0] hover:border-[#141210] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
                   <span>Personnaliser</span>
@@ -310,133 +366,171 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             </div>
           </div>
 
-          {/* Compact Split Commerce Showcase */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            {/* Hero Banner */}
-            <div className="lg:col-span-7 relative rounded-xl overflow-hidden bg-stone-900 min-h-[240px] sm:min-h-[290px] flex items-end">
-              <img
-                src={HERO_IMAGE_URL}
-                alt="Articles neufs sélectionnés par des vendeurs vérifiés"
-                referrerPolicy="no-referrer"
-                className="absolute inset-0 w-full h-full object-cover opacity-80"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-stone-950/90 via-stone-950/45 to-stone-950/15 pointer-events-none" />
-              <div className="relative z-10 p-6 sm:p-8 text-white max-w-xl">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-orange-300 mb-2">
-                  {config.appName} · Plateforme Shopping Sécurisée
-                </p>
-                <h1
-                  className="font-display font-bold tracking-tight leading-[1.1] mb-2.5"
-                  style={{ fontSize: 'clamp(1.65rem, 3vw, 2.4rem)', textWrap: 'balance' }}
-                >
-                  {config.heroHeadline}
-                </h1>
-                <p className="text-xs sm:text-sm text-stone-200 leading-relaxed mb-5 line-clamp-2">
-                  {config.heroSubheadline}
-                </p>
+          {/* Clean Editorial Fashion Split Banner (Image sits cleanly with zero overlapping text) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 rounded-2xl overflow-hidden border border-[#E8D8D0] bg-white shadow-sm items-stretch">
+            <div className="lg:col-span-5 p-6 sm:p-8 lg:p-10 flex flex-col justify-center bg-gradient-to-br from-[#FBF2EE] via-[#FDF8F6] to-white">
+              <p className="text-xs font-semibold tracking-wide text-[#C81E4B] mb-2">
+                {config.appName} · Collection Mode, Chaussures &amp; Lifestyle
+              </p>
+              <h1
+                className="font-display font-bold text-[#141210] tracking-tight leading-[1.08] mb-3"
+                style={{ fontSize: 'clamp(1.85rem, 3.2vw, 2.75rem)', textWrap: 'balance' }}
+              >
+                {config.heroHeadline}
+              </h1>
+              <p className="text-sm text-stone-600 leading-relaxed mb-6">
+                {config.heroSubheadline}
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
                 <a
-                  href="#catalogue"
-                  className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-lg transition-colors whitespace-nowrap ${btnAccentClass}`}
+                  href="#rayons-shein"
+                  className={`inline-flex items-center gap-2 px-5 py-3 text-xs sm:text-sm font-semibold rounded-lg transition-colors whitespace-nowrap ${btnAccentClass}`}
                 >
-                  <span>Découvrir les arrivages neufs</span>
+                  <span>Parcourir les rayons</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </a>
+                <button
+                  type="button"
+                  onClick={() => handleSelectDepartment('Chaussures')}
+                  className="px-4 py-3 text-xs sm:text-sm font-semibold text-[#141210] bg-white border border-[#E2D3CB] hover:border-[#141210] rounded-lg transition-colors cursor-pointer"
+                >
+                  Voir les chaussures
+                </button>
               </div>
             </div>
 
-            {/* Shein-style 2x2 Visual Category Mosaic */}
-            <div className="lg:col-span-5 grid grid-cols-2 gap-3">
-              {CATEGORY_TILES.map((tile) => {
-                const isActive = selectedCategory === tile.category;
-                return (
-                  <button
-                    key={tile.category}
-                    type="button"
-                    onClick={() => {
-                      onSelectCategory(tile.category);
-                      document.getElementById('catalogue')?.scrollIntoView({ behavior: 'smooth' });
-                    }}
-                    className={`group relative rounded-xl overflow-hidden text-left border transition-all cursor-pointer min-h-[116px] ${
-                      isActive
-                        ? 'border-stone-900 ring-2 ring-stone-900'
-                        : 'border-stone-200 hover:border-stone-400'
-                    }`}
-                  >
-                    <img
-                      src={tile.imageUrl}
-                      alt={tile.category}
-                      className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-stone-950/85 via-stone-950/35 to-transparent" />
-                    <div className="relative z-10 h-full p-3.5 flex flex-col justify-end text-white">
-                      <p className="font-display text-sm font-bold leading-tight">
-                        {tile.category}
-                      </p>
-                      <p className="text-[11px] text-stone-200 mt-0.5 line-clamp-1">
-                        {tile.subtitle}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Alibaba-style 3-Column Anti-Scam Trust Guarantees */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
-            <div className="flex items-start gap-3 p-3.5 rounded-lg bg-stone-50 border border-stone-200">
-              <ShieldCheck className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
-              <div>
-                <p className="text-xs font-bold text-stone-900">
-                  Neuf &amp; jamais utilisé obligatoire
-                </p>
-                <p className="text-[11px] text-stone-600 mt-0.5 leading-relaxed">
-                  Chaque vendeur certifie vendre ses propres produits neufs en stock réel. Les articles d&apos;occasion sont bloqués.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3 p-3.5 rounded-lg bg-stone-50 border border-stone-200">
-              <Lock className="w-5 h-5 text-stone-800 shrink-0 mt-0.5" aria-hidden="true" />
-              <div>
-                <p className="text-xs font-bold text-stone-900">
-                  Paiement protégé en séquestre
-                </p>
-                <p className="text-[11px] text-stone-600 mt-0.5 leading-relaxed">
-                  Vos paiements Wave ou Orange Money restent bloqués en sécurité jusqu&apos;à la livraison de votre colis.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3 p-3.5 rounded-lg bg-stone-50 border border-stone-200">
-              <AlertTriangle className="w-5 h-5 text-orange-600 shrink-0 mt-0.5" aria-hidden="true" />
-              <div>
-                <p className="text-xs font-bold text-stone-900">
-                  Contrôle &amp; suspension anti-arnaque
-                </p>
-                <p className="text-[11px] text-stone-600 mt-0.5 leading-relaxed">
-                  Signalez toute annonce suspecte depuis sa fiche. Les comptes frauduleux sont suspendus immédiatement.
-                </p>
-              </div>
+            <div className="lg:col-span-7 aspect-[16/9] lg:aspect-auto lg:min-h-[320px] bg-[#F3E7E1]">
+              <img
+                src={HERO_FASHION_BANNER}
+                alt="Collection mode et chaussures neuves sur Halyshop"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
             </div>
           </div>
         </div>
       </section>
 
-      {/* Verified / Active Boutiques Directory Strip (Alibaba Supplier Bar) */}
+      {/* Section 2: SHEIN-Style Rayons & Cases (Chemises, Pantalons, Jogging, Chaussures, etc.) */}
+      <section id="rayons-shein" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+        <div className="bg-white border border-[#EAE0DA] rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg sm:text-xl font-bold text-[#141210]">
+                Acheter par catégorie
+              </h2>
+              <p className="text-xs text-stone-500">
+                Sélectionnez une case vêtement, chaussure ou accessoire — 100% articles neufs
+              </p>
+            </div>
+            {(selectedCategory !== 'Tous' || selectedSubCategory !== 'Tous') && (
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectCategory('Tous');
+                  setSelectedSubCategory('Tous');
+                }}
+                className="self-start sm:self-auto text-xs font-semibold text-[#C81E4B] hover:underline cursor-pointer"
+              >
+                Voir tous les rayons
+              </button>
+            )}
+          </div>
+
+          {/* Department Tabs */}
+          <div
+            role="tablist"
+            aria-label="Rayons principaux"
+            className="flex items-center gap-1.5 overflow-x-auto pb-1"
+          >
+            {SHEIN_DEPARTMENTS.map((dept) => {
+              const active = selectedCategory === dept;
+              return (
+                <button
+                  key={dept}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => handleSelectDepartment(dept)}
+                  className={`px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active
+                      ? 'bg-[#141210] text-white'
+                      : 'bg-[#FAF5F2] text-stone-700 border border-[#EAE0DA] hover:border-[#141210] hover:text-[#141210]'
+                  }`}
+                >
+                  {dept}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Visual Cases Grid (Chemises, Pantalons, Jogging, Robes, T-shirts, Baskets, Sandales, Chaussures de ville, etc.) */}
+          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3">
+            {visibleShelfBoxes.map((box) => {
+              const isSelected = selectedSubCategory === box.subCategory;
+              const matchCount = products.filter(
+                (p) =>
+                  p.active &&
+                  storeMap.get(p.storeId)?.verificationStatus !== 'suspendu' &&
+                  productMatchesBox(p, box)
+              ).length;
+
+              return (
+                <button
+                  key={box.id}
+                  type="button"
+                  onClick={() => handleSelectShelfBox(box)}
+                  className={`group flex flex-col items-center text-center p-2.5 rounded-xl border transition-all cursor-pointer ${
+                    isSelected
+                      ? 'bg-[#FDF1F4] border-[#C81E4B] ring-1 ring-[#C81E4B]'
+                      : 'bg-[#FCF9F7] border-[#EFE6E0] hover:border-[#C81E4B] hover:bg-white'
+                  }`}
+                >
+                  <div className="w-full aspect-square rounded-lg overflow-hidden bg-[#F4ECE7] mb-2.5">
+                    {box.imageUrl ? (
+                      <img
+                        src={box.imageUrl}
+                        alt={box.label}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-xs font-semibold text-stone-600">
+                        {box.label}
+                      </div>
+                    )}
+                  </div>
+                  <span
+                    className={`text-xs font-bold leading-tight line-clamp-1 ${
+                      isSelected ? 'text-[#C81E4B]' : 'text-[#141210]'
+                    }`}
+                  >
+                    {box.label}
+                  </span>
+                  <span className="text-[10px] text-stone-500 mt-0.5 line-clamp-1">
+                    {matchCount > 0 ? `${matchCount} article(s)` : box.subtitle}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Verified / Active Boutiques Directory Strip */}
       {activeSellers.length > 0 && (
-        <section className="bg-stone-50 border-b border-stone-200">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center gap-3 overflow-x-auto">
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+          <div className="bg-white border border-[#EAE0DA] rounded-xl px-4 py-3 flex items-center gap-2.5 overflow-x-auto">
             <span className="text-xs font-semibold text-stone-500 whitespace-nowrap shrink-0">
-              Boutiques :
+              Boutiques vérifiées :
             </span>
             <button
               type="button"
               onClick={() => setSelectedStoreId('tous')}
               className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 selectedStoreId === 'tous'
-                  ? 'bg-stone-900 text-white'
-                  : 'bg-white text-stone-700 border border-stone-200 hover:border-stone-400'
+                  ? 'bg-[#141210] text-white'
+                  : 'bg-[#FAF5F2] text-stone-700 border border-[#EAE0DA] hover:border-[#141210]'
               }`}
             >
               Toutes ({activeSellers.length})
@@ -451,8 +545,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   onClick={() => setSelectedStoreId(selected ? 'tous' : s.id)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     selected
-                      ? 'bg-stone-900 text-white'
-                      : 'bg-white text-stone-700 border border-stone-200 hover:border-stone-400'
+                      ? 'bg-[#141210] text-white'
+                      : 'bg-[#FAF5F2] text-stone-700 border border-[#EAE0DA] hover:border-[#141210]'
                   }`}
                 >
                   {isVerified && (
@@ -464,9 +558,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     />
                   )}
                   <span>{s.storeName}</span>
-                  <span className={selected ? 'text-stone-400' : 'text-stone-400'}>
-                    · {s.city}
-                  </span>
+                  <span className="text-stone-400">· {s.city}</span>
                 </button>
               );
             })}
@@ -474,39 +566,26 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         </section>
       )}
 
-      {/* Section 2: Catalogue Filters & Dense Shein-Style Merchandising Grid */}
+      {/* Section 3: Dense SHEIN-Style Product Grid */}
       <section id="catalogue" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-7">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-stone-200">
-          {/* Interactive Category Tabs */}
-          <div
-            role="tablist"
-            aria-label="Filtrer par catégorie"
-            className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0"
-          >
-            {CATEGORIES.map((category) => {
-              const isSelected = selectedCategory === category;
-              return (
-                <button
-                  key={category}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  onClick={() => onSelectCategory(category)}
-                  className={`px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    isSelected
-                      ? 'bg-stone-900 text-white'
-                      : 'bg-white text-stone-600 border border-stone-200 hover:border-stone-300 hover:text-stone-900'
-                  }`}
-                >
-                  {category}
-                </button>
-              );
-            })}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E7DCD6]">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-stone-600">
+            <span className="font-semibold text-[#141210] text-sm">
+              {selectedSubCategory !== 'Tous'
+                ? selectedSubCategory
+                : selectedCategory !== 'Tous'
+                  ? selectedCategory
+                  : 'Sélection complète'}
+            </span>
+            <span className="text-stone-400">·</span>
+            <span>
+              {visibleProducts.length} article{visibleProducts.length > 1 ? 's' : ''} neuf
+              {visibleProducts.length > 1 ? 's' : ''}
+            </span>
           </div>
 
-          {/* Trust filter & Sort Controls */}
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="inline-flex items-center gap-2 px-3 py-2 text-xs font-medium text-stone-700 bg-white border border-stone-200 rounded-lg cursor-pointer select-none">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <label className="inline-flex items-center gap-2 px-3 py-2 text-xs font-medium text-stone-700 bg-white border border-[#EAE0DA] rounded-lg cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={onlyVerifiedSellers}
@@ -514,7 +593,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 className="rounded border-stone-300 text-emerald-700 focus:ring-emerald-600"
               />
               <BadgeCheck className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
-              <span>Vendeurs vérifiés uniquement</span>
+              <span>Vendeurs vérifiés</span>
             </label>
 
             <select
@@ -523,7 +602,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 setSortBy(e.target.value as 'popular' | 'price_asc' | 'price_desc')
               }
               aria-label="Trier les produits"
-              className="px-3 py-2 text-xs sm:text-sm bg-white border border-stone-200 rounded-lg text-stone-700 focus:outline-none focus:ring-2 focus:ring-stone-900"
+              className="px-3 py-2 text-xs sm:text-sm bg-white border border-[#EAE0DA] rounded-lg text-stone-700 focus:outline-none focus:ring-2 focus:ring-[#141210]"
             >
               <option value="popular">Les plus demandés</option>
               <option value="price_asc">Prix croissant</option>
@@ -532,245 +611,247 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           </div>
         </div>
 
-        {/* Product Count */}
-        <div className="flex items-center justify-between py-3.5 text-xs text-stone-500">
-          <span>
-            {visibleProducts.length} produit{visibleProducts.length > 1 ? 's' : ''} neuf
-            {visibleProducts.length > 1 ? 's' : ''} disponible
-            {visibleProducts.length > 1 ? 's' : ''}
-          </span>
-          <span>Expédition vérifiée · Dakar &amp; Régions</span>
-        </div>
-
-        {/* Dense 2-to-4 Column Shein-Style Product Grid */}
-        {loadingPublic ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">
-            {[1, 2, 3, 4].map((idx) => (
-              <div
-                key={idx}
-                className="bg-white border border-stone-200 rounded-xl overflow-hidden"
-              >
-                <div className="aspect-[3/4] w-full bg-stone-100" />
-                <div className="p-3.5 space-y-2.5">
-                  <div className="h-3 w-1/2 bg-stone-100 rounded" />
-                  <div className="h-4 w-3/4 bg-stone-100 rounded" />
-                  <div className="h-7 w-full bg-stone-100 rounded" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : visibleProducts.length === 0 ? (
-          <div className="bg-white border border-stone-200 rounded-xl py-16 px-6 text-center">
-            {products.length === 0 ? (
-              <>
-                <p className="font-display text-lg font-semibold text-stone-900 mb-2">
-                  Votre plateforme est prête
-                </p>
-                <p className="text-sm text-stone-500 mb-6 max-w-md mx-auto">
-                  Aucun article neuf n&apos;est encore publié. Ajoutez votre propre
-                  produit neuf depuis votre espace vendeur pour démarrer.
-                </p>
-                <button
-                  type="button"
-                  onClick={onOpenAddFirstProduct}
-                  className={`px-5 py-2.5 text-sm font-semibold rounded-lg transition-colors cursor-pointer ${btnAccentClass}`}
+        {/* Product Grid */}
+        <div className="pt-5">
+          {loadingPublic ? (
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">
+              {[1, 2, 3, 4].map((idx) => (
+                <div
+                  key={idx}
+                  className="bg-white border border-[#EAE0DA] rounded-xl overflow-hidden"
                 >
-                  Publier un produit neuf
-                </button>
-              </>
-            ) : (
-              <>
-                <p className="font-display text-lg font-semibold text-stone-900 mb-2">
-                  Aucun produit trouvé
-                </p>
-                <p className="text-sm text-stone-500 mb-6">
-                  Essayez un autre mot-clé ou réinitialisez vos filtres.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery('');
-                    setSelectedStoreId('tous');
-                    setOnlyVerifiedSellers(false);
-                    onSelectCategory('Tous');
-                  }}
-                  className="px-4 py-2 text-sm font-medium text-white bg-stone-900 rounded-lg hover:bg-stone-800 transition-colors cursor-pointer"
-                >
-                  Afficher tout le catalogue
-                </button>
-              </>
-            )}
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">
-            {visibleProducts.map((product) => {
-              const outOfStock = product.stock <= 0;
-              const isAdded = justAddedId === product.id;
-              const store = storeMap.get(product.storeId);
-              const isVerifiedStore = store?.verificationStatus === 'verifie';
-              const discountPct =
-                product.compareAtFcfa && product.compareAtFcfa > product.priceFcfa
-                  ? Math.round(
-                      ((product.compareAtFcfa - product.priceFcfa) /
-                        product.compareAtFcfa) *
-                        100
-                    )
-                  : 0;
-
-              return (
-                <article
-                  key={product.id}
-                  onClick={() => openModal(product)}
-                  className="group bg-white border border-stone-200 rounded-xl overflow-hidden flex flex-col cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
-                >
-                  {/* Visual Commerce 3:4 Frame */}
-                  <div className="aspect-[4/4] sm:aspect-[3/4] w-full bg-stone-100 overflow-hidden relative">
-                    <ProductVisual
-                      imageUrl={product.imageUrl}
-                      visualVariant={product.visualVariant}
-                      title={product.title}
-                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                    />
+                  <div className="aspect-[3/4] w-full bg-[#F5EDE8]" />
+                  <div className="p-3.5 space-y-2.5">
+                    <div className="h-3 w-1/2 bg-[#F5EDE8] rounded" />
+                    <div className="h-4 w-3/4 bg-[#F5EDE8] rounded" />
+                    <div className="h-7 w-full bg-[#F5EDE8] rounded" />
                   </div>
+                </div>
+              ))}
+            </div>
+          ) : visibleProducts.length === 0 ? (
+            <div className="bg-white border border-[#EAE0DA] rounded-xl py-16 px-6 text-center">
+              {products.length === 0 ? (
+                <>
+                  <p className="font-display text-lg font-semibold text-[#141210] mb-2">
+                    Votre vitrine est prête
+                  </p>
+                  <p className="text-sm text-stone-500 mb-6 max-w-md mx-auto">
+                    Aucun article neuf n&apos;est encore publié. Ajoutez votre première
+                    chemise, pantalon, jogging ou paire de chaussures neuve depuis votre
+                    espace vendeur.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onOpenAddFirstProduct}
+                    className={`px-5 py-2.5 text-sm font-semibold rounded-lg transition-colors cursor-pointer ${btnAccentClass}`}
+                  >
+                    Publier un produit neuf
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="font-display text-lg font-semibold text-[#141210] mb-2">
+                    Aucun article dans cette case pour l&apos;instant
+                  </p>
+                  <p className="text-sm text-stone-500 mb-6">
+                    Essayez un autre rayon ou réinitialisez vos filtres pour voir tout le
+                    catalogue.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setSelectedStoreId('tous');
+                      setSelectedAudience('Tous');
+                      setOnlyVerifiedSellers(false);
+                      setSelectedSubCategory('Tous');
+                      onSelectCategory('Tous');
+                    }}
+                    className="px-4 py-2 text-sm font-medium text-white bg-[#141210] rounded-lg hover:bg-stone-800 transition-colors cursor-pointer"
+                  >
+                    Afficher tout le catalogue
+                  </button>
+                </>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">
+              {visibleProducts.map((product) => {
+                const outOfStock = product.stock <= 0;
+                const isAdded = justAddedId === product.id;
+                const store = storeMap.get(product.storeId);
+                const isVerifiedStore = store?.verificationStatus === 'verifie';
+                const discountPct =
+                  product.compareAtFcfa && product.compareAtFcfa > product.priceFcfa
+                    ? Math.round(
+                        ((product.compareAtFcfa - product.priceFcfa) /
+                          product.compareAtFcfa) *
+                          100
+                      )
+                    : 0;
 
-                  {/* Merchandising Card Body */}
-                  <div className="p-3 sm:p-4 flex flex-col flex-1 justify-between gap-3">
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-1 text-[11px] text-stone-500">
-                        <span className="font-semibold text-emerald-700 truncate">
-                          Neuf · Stock propre
-                        </span>
-                        {product.salesCount > 0 && (
-                          <span className="shrink-0 font-mono tabular-nums text-stone-500">
-                            {product.salesCount} vendus
-                          </span>
-                        )}
-                      </div>
-
-                      <h2 className="font-display text-xs sm:text-sm font-semibold text-stone-900 leading-snug line-clamp-2">
-                        {product.title}
-                      </h2>
-
-                      <div className="flex items-center gap-1 text-[11px] text-stone-500 truncate">
-                        {isVerifiedStore && (
-                          <BadgeCheck
-                            className="w-3.5 h-3.5 text-emerald-600 shrink-0"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span className="truncate">
-                          {product.sellerName} · {product.city}
-                        </span>
-                      </div>
+                return (
+                  <article
+                    key={product.id}
+                    onClick={() => openModal(product)}
+                    className="group bg-white border border-[#EAE0DA] rounded-xl overflow-hidden flex flex-col cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(20,18,16,0.08)]"
+                  >
+                    <div className="aspect-[3/4] w-full bg-[#F6EFEA] overflow-hidden relative">
+                      <ProductVisual
+                        imageUrl={product.imageUrl}
+                        visualVariant={product.visualVariant}
+                        title={product.title}
+                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      />
                     </div>
 
-                    <div className="pt-2.5 border-t border-stone-100 space-y-2.5">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="font-mono text-sm sm:text-base font-bold text-stone-900 tabular-nums">
-                            {formatFcfa(product.priceFcfa)}
-                          </p>
-                          {product.compareAtFcfa &&
-                            product.compareAtFcfa > product.priceFcfa && (
-                              <div className="flex items-center gap-1.5">
-                                <span className="font-mono text-[11px] text-stone-400 line-through tabular-nums">
-                                  {formatFcfa(product.compareAtFcfa)}
-                                </span>
-                                {discountPct > 0 && (
-                                  <span className="font-mono text-[11px] font-bold text-orange-600 tabular-nums">
-                                    -{discountPct}%
-                                  </span>
-                                )}
-                              </div>
-                            )}
+                    <div className="p-3 sm:p-4 flex flex-col flex-1 justify-between gap-3">
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-1 text-[11px] text-stone-500">
+                          <span className="font-semibold text-emerald-700 truncate">
+                            Neuf · {product.subCategory || product.category}
+                          </span>
+                          {product.salesCount > 0 && (
+                            <span className="shrink-0 font-mono tabular-nums text-stone-500">
+                              {product.salesCount} vendus
+                            </span>
+                          )}
                         </div>
 
-                        <span className="text-[11px] font-medium text-stone-500 shrink-0">
-                          {outOfStock ? 'Rupture' : `${product.stock} disp.`}
-                        </span>
+                        <h2 className="font-display text-xs sm:text-sm font-semibold text-[#141210] leading-snug line-clamp-2">
+                          {product.title}
+                        </h2>
+
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-stone-500">
+                          <span className="inline-flex items-center gap-1 truncate">
+                            {isVerifiedStore && (
+                              <BadgeCheck
+                                className="w-3.5 h-3.5 text-emerald-600 shrink-0"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span className="truncate">
+                              {product.sellerName} · {product.city}
+                            </span>
+                          </span>
+                          {product.sizes && (
+                            <span className="font-mono text-[10px] text-stone-500 shrink-0">
+                              {product.sizes}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5">
-                        {isAdmin && onDeleteProduct && (
+                      <div className="pt-2.5 border-t border-[#F4ECE7] space-y-2.5">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-mono text-sm sm:text-base font-bold text-[#141210] tabular-nums">
+                              {formatFcfa(product.priceFcfa)}
+                            </p>
+                            {product.compareAtFcfa &&
+                              product.compareAtFcfa > product.priceFcfa && (
+                                <div className="flex items-center gap-1.5">
+                                  <span className="font-mono text-[11px] text-stone-400 line-through tabular-nums">
+                                    {formatFcfa(product.compareAtFcfa)}
+                                  </span>
+                                  {discountPct > 0 && (
+                                    <span className="font-mono text-[11px] font-bold text-[#C81E4B] tabular-nums">
+                                      -{discountPct}%
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                          </div>
+
+                          <span className="text-[11px] font-medium text-stone-500 shrink-0">
+                            {outOfStock ? 'Rupture' : `${product.stock} disp.`}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          {isAdmin && onDeleteProduct && (
+                            <button
+                              type="button"
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                if (cardConfirmId !== product.id) {
+                                  setCardConfirmId(product.id);
+                                  return;
+                                }
+                                setDeleting(true);
+                                try {
+                                  await onDeleteProduct(product.id);
+                                  setCardConfirmId(null);
+                                } finally {
+                                  setDeleting(false);
+                                }
+                              }}
+                              aria-label={`Supprimer ${product.title}`}
+                              className={`px-2 py-2 text-[11px] font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                                cardConfirmId === product.id
+                                  ? 'bg-red-600 text-white hover:bg-red-700'
+                                  : 'bg-red-50 text-red-700 hover:bg-red-100'
+                              }`}
+                            >
+                              {cardConfirmId === product.id ? (
+                                'Confirmer'
+                              ) : (
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              )}
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={async (e) => {
-                              e.stopPropagation();
-                              if (cardConfirmId !== product.id) {
-                                setCardConfirmId(product.id);
-                                return;
-                              }
-                              setDeleting(true);
-                              try {
-                                await onDeleteProduct(product.id);
-                                setCardConfirmId(null);
-                              } finally {
-                                setDeleting(false);
-                              }
-                            }}
-                            aria-label={`Supprimer ${product.title}`}
-                            className={`px-2 py-2 text-[11px] font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                              cardConfirmId === product.id
-                                ? 'bg-red-600 text-white hover:bg-red-700'
-                                : 'bg-red-50 text-red-700 hover:bg-red-100'
+                            disabled={outOfStock}
+                            onClick={(e) => handleQuickAdd(e, product.id)}
+                            className={`flex-1 py-2 px-3 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                              isAdded
+                                ? 'bg-emerald-700 text-white'
+                                : 'bg-[#141210] hover:bg-[#C81E4B] text-white'
                             }`}
                           >
-                            {cardConfirmId === product.id ? (
-                              'Confirmer'
+                            {isAdded ? (
+                              <span className="inline-flex items-center justify-center gap-1">
+                                <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                                Ajouté
+                              </span>
                             ) : (
-                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              '+ Panier'
                             )}
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          disabled={outOfStock}
-                          onClick={(e) => handleQuickAdd(e, product.id)}
-                          className={`flex-1 py-2 px-3 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                            isAdded ? 'bg-emerald-700 text-white' : btnAccentClass
-                          }`}
-                        >
-                          {isAdded ? (
-                            <span className="inline-flex items-center justify-center gap-1">
-                              <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                              Ajouté
-                            </span>
-                          ) : (
-                            '+ Panier'
-                          )}
-                        </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </section>
 
-      {/* Section 3: Seller Anti-Scam Onboarding Banner */}
+      {/* Section 4: Seller Onboarding & Protection Footer Banner */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-14">
-        <div className="bg-stone-900 text-white rounded-xl p-6 sm:p-8 lg:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="bg-[#141210] text-white rounded-2xl p-6 sm:p-8 lg:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="max-w-2xl">
-            <p className="text-xs font-medium text-emerald-400 mb-2">
-              Charte Qualité Vendeurs · Commission fixe{' '}
+            <p className="text-xs font-medium text-rose-300 mb-2">
+              Programme Vendeurs Vérifiés · Commission fixe{' '}
               {Math.round(config.commissionRate * 100)}%
             </p>
             <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight mb-2">
-              Vendez vos propres produits neufs sur {config.appName}
+              Vendez vos propres vêtements et chaussures neufs sur {config.appName}
             </h2>
             <p className="text-sm text-stone-300 leading-relaxed">
-              Ouvrez votre boutique vérifiée, publiez uniquement vos articles neufs en
-              stock réel et recevez vos paiements Wave ou Orange Money après livraison
-              confirmée.
+              Rangez vos chemises, pantalons, joggings, chaussures et accessoires dans
+              nos rayons dédiés, encaissez par Wave ou Orange Money après livraison.
             </p>
           </div>
           <div className="flex flex-wrap gap-3 shrink-0">
             <button
               type="button"
               onClick={onOpenCreateSeller}
-              className="px-5 py-3 text-sm font-semibold text-stone-900 bg-white hover:bg-stone-100 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-5 py-3 text-sm font-semibold text-[#141210] bg-white hover:bg-rose-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Ouvrir ma boutique
             </button>
@@ -785,20 +866,20 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         </div>
       </section>
 
-      {/* Product Detail Modal (PDP) with Anti-Scam Guarantees & Report Form */}
+      {/* Product Detail Modal (PDP) */}
       {activeProduct && (
         <div
-          className="fixed inset-0 z-50 bg-stone-950/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-stone-950/55 backdrop-blur-[2px] flex items-center justify-center p-4"
           onClick={() => setActiveProduct(null)}
           role="dialog"
           aria-modal="true"
           aria-labelledby="pdp-title"
         >
           <div
-            className="bg-white rounded-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto border border-stone-200 shadow-xl grid grid-cols-1 md:grid-cols-2"
+            className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto border border-[#EAE0DA] shadow-2xl grid grid-cols-1 md:grid-cols-2"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="aspect-[4/3] md:aspect-auto bg-stone-100">
+            <div className="aspect-[4/3] md:aspect-auto bg-[#F6EFEA]">
               <ProductVisual
                 imageUrl={activeProduct.imageUrl}
                 visualVariant={activeProduct.visualVariant}
@@ -811,13 +892,15 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               <div>
                 <div className="flex items-start justify-between gap-4 mb-2">
                   <p className="text-xs text-stone-500">
-                    {activeProduct.category} · Réf. {activeProduct.sku}
+                    {activeProduct.category}
+                    {activeProduct.subCategory ? ` · ${activeProduct.subCategory}` : ''} · Réf.{' '}
+                    {activeProduct.sku}
                   </p>
                   <button
                     type="button"
                     onClick={() => setActiveProduct(null)}
                     aria-label="Fermer la fiche produit"
-                    className="p-1.5 text-stone-400 hover:text-stone-900 rounded-lg hover:bg-stone-100 cursor-pointer"
+                    className="p-1.5 text-stone-400 hover:text-[#141210] rounded-lg hover:bg-stone-100 cursor-pointer"
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -825,13 +908,13 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
                 <h2
                   id="pdp-title"
-                  className="font-display text-xl sm:text-2xl font-bold text-stone-900 mb-3"
+                  className="font-display text-xl sm:text-2xl font-bold text-[#141210] mb-3"
                 >
                   {activeProduct.title}
                 </h2>
 
                 <div className="flex items-baseline gap-3 mb-4">
-                  <span className="font-mono text-2xl font-bold text-stone-900 tabular-nums">
+                  <span className="font-mono text-2xl font-bold text-[#141210] tabular-nums">
                     {formatFcfa(activeProduct.priceFcfa)}
                   </span>
                   {activeProduct.compareAtFcfa &&
@@ -846,8 +929,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   {activeProduct.description}
                 </p>
 
-                {/* Anti-Scam Product Guarantee Box */}
-                <div className="p-3.5 rounded-lg bg-emerald-50/70 border border-emerald-200 mb-4 space-y-1.5 text-xs">
+                <div className="p-3.5 rounded-lg bg-emerald-50/70 border border-emerald-200 mb-4 space-y-1 text-xs">
                   <p className="font-semibold text-emerald-900 flex items-center gap-1.5">
                     <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
                     Garantie Anti-Arnaque {config.appName}
@@ -862,7 +944,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 <div className="space-y-2 py-3 border-y border-stone-100 text-xs text-stone-600">
                   <div className="flex items-center justify-between gap-2">
                     <span>Vendu par</span>
-                    <span className="font-semibold text-stone-900 inline-flex items-center gap-1">
+                    <span className="font-semibold text-[#141210] inline-flex items-center gap-1">
                       {storeMap.get(activeProduct.storeId)?.verificationStatus === 'verifie' && (
                         <BadgeCheck
                           className="w-3.5 h-3.5 text-emerald-600"
@@ -870,15 +952,20 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         />
                       )}
                       {activeProduct.sellerName}
-                      {storeMap.get(activeProduct.storeId)?.verificationStatus === 'verifie'
-                        ? ' (Vérifié)'
-                        : ''}
                     </span>
                   </div>
+                  {activeProduct.sizes && (
+                    <div className="flex items-center justify-between">
+                      <span>Tailles / Pointures</span>
+                      <span className="font-mono font-medium text-[#141210]">
+                        {activeProduct.sizes}
+                      </span>
+                    </div>
+                  )}
                   {activeProduct.brandOrOrigin && (
                     <div className="flex items-center justify-between">
                       <span>Marque / Origine</span>
-                      <span className="font-medium text-stone-900">
+                      <span className="font-medium text-[#141210]">
                         {activeProduct.brandOrOrigin}
                       </span>
                     </div>
@@ -888,11 +975,11 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       <MapPin className="w-3.5 h-3.5 text-stone-400" aria-hidden="true" />
                       Expédition depuis
                     </span>
-                    <span className="font-medium text-stone-900">{activeProduct.city}</span>
+                    <span className="font-medium text-[#141210]">{activeProduct.city}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span>Disponibilité</span>
-                    <span className="font-medium text-stone-900">
+                    <span className="font-medium text-[#141210]">
                       {activeProduct.stock > 0
                         ? `${activeProduct.stock} unité(s) neuve(s)`
                         : 'En rupture de stock'}
@@ -903,12 +990,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
               <div className="space-y-3">
                 <div className="flex items-center gap-3">
-                  <div className="flex items-center border border-stone-200 rounded-lg">
+                  <div className="flex items-center border border-[#EAE0DA] rounded-lg">
                     <button
                       type="button"
                       onClick={() => setModalQty((q) => Math.max(1, q - 1))}
                       aria-label="Diminuer la quantité"
-                      className="p-2.5 text-stone-600 hover:text-stone-900 cursor-pointer"
+                      className="p-2.5 text-stone-600 hover:text-[#141210] cursor-pointer"
                     >
                       <Minus className="w-4 h-4" />
                     </button>
@@ -921,7 +1008,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         setModalQty((q) => Math.min(Math.max(1, activeProduct.stock), q + 1))
                       }
                       aria-label="Augmenter la quantité"
-                      className="p-2.5 text-stone-600 hover:text-stone-900 cursor-pointer"
+                      className="p-2.5 text-stone-600 hover:text-[#141210] cursor-pointer"
                     >
                       <Plus className="w-4 h-4" />
                     </button>
@@ -957,7 +1044,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       protéger la communauté.
                     </div>
                   ) : !user ? (
-                    <div className="p-3 rounded-lg bg-stone-50 border border-stone-200 space-y-2.5">
+                    <div className="p-3 rounded-lg bg-[#FAF5F2] border border-[#EAE0DA] space-y-2.5">
                       <p className="text-xs text-stone-700">
                         Connectez-vous avec Google pour envoyer un signalement vérifié :
                       </p>
@@ -965,7 +1052,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         <button
                           type="button"
                           onClick={() => void onSignIn()}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-stone-900 hover:bg-stone-800 rounded-md cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#141210] hover:bg-stone-800 rounded-md cursor-pointer"
                         >
                           <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Continuer avec Google</span>
@@ -973,7 +1060,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setReportOpen(false)}
-                          className="px-3 py-1.5 text-xs font-medium text-stone-600 hover:text-stone-900 cursor-pointer"
+                          className="px-3 py-1.5 text-xs font-medium text-stone-600 hover:text-[#141210] cursor-pointer"
                         >
                           Annuler
                         </button>
@@ -982,16 +1069,16 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   ) : (
                     <form
                       onSubmit={handleReportSubmit}
-                      className="p-3 rounded-lg bg-stone-50 border border-stone-200 space-y-2.5"
+                      className="p-3 rounded-lg bg-[#FAF5F2] border border-[#EAE0DA] space-y-2.5"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-stone-900">
+                        <span className="text-xs font-semibold text-[#141210]">
                           Signalement Anti-Arnaque
                         </span>
                         <button
                           type="button"
                           onClick={() => setReportOpen(false)}
-                          className="text-xs text-stone-500 hover:text-stone-900 cursor-pointer"
+                          className="text-xs text-stone-500 hover:text-[#141210] cursor-pointer"
                         >
                           Fermer
                         </button>
@@ -1007,7 +1094,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           setReportReason(e.target.value as AntiScamReportReason)
                         }
                         aria-label="Motif du signalement"
-                        className="w-full px-2.5 py-2 text-xs bg-white border border-stone-200 rounded-md"
+                        className="w-full px-2.5 py-2 text-xs bg-white border border-[#EAE0DA] rounded-md"
                       >
                         {REPORT_REASONS.map((r) => (
                           <option key={r.value} value={r.value}>
@@ -1020,7 +1107,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         value={reportDetails}
                         onChange={(e) => setReportDetails(e.target.value)}
                         placeholder="Expliquez pourquoi ce produit semble déjà utilisé, faux ou suspect..."
-                        className="w-full px-2.5 py-2 text-xs bg-white border border-stone-200 rounded-md"
+                        className="w-full px-2.5 py-2 text-xs bg-white border border-[#EAE0DA] rounded-md"
                       />
                       <button
                         type="submit"

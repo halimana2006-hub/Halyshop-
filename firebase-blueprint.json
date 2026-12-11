@@ -54,8 +54,20 @@
         "title": { "type": "string", "minLength": 1, "maxLength": 140 },
         "category": {
           "type": "string",
-          "enum": ["Électronique", "Mode & Beauté", "Maison & Cuisine", "Accessoires"]
+          "enum": [
+            "Vêtements",
+            "Chaussures",
+            "Sacs & Accessoires",
+            "Beauté & Soins",
+            "Électronique",
+            "Maison & Cuisine",
+            "Mode & Beauté",
+            "Accessoires"
+          ]
         },
+        "subCategory": { "type": "string", "maxLength": 60 },
+        "targetAudience": { "type": "string", "enum": ["Femme", "Homme", "Unisexe"] },
+        "sizes": { "type": "string", "maxLength": 60 },
         "priceFcfa": { "type": "number" },
         "compareAtFcfa": { "type": "number" },
         "stock": { "type": "number" },

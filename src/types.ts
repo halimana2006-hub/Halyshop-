@@ -1,8 +1,14 @@
 export type ProductCategory =
+  | 'Vêtements'
+  | 'Chaussures'
+  | 'Sacs & Accessoires'
+  | 'Beauté & Soins'
   | 'Électronique'
-  | 'Mode & Beauté'
   | 'Maison & Cuisine'
+  | 'Mode & Beauté'
   | 'Accessoires';
+
+export type TargetAudience = 'Femme' | 'Homme' | 'Unisexe';
 
 export type PaymentMethod =
   | 'Wave'
@@ -62,6 +68,9 @@ export interface Product {
   sku: string;
   title: string;
   category: ProductCategory;
+  subCategory?: string;
+  targetAudience?: TargetAudience;
+  sizes?: string;
   priceFcfa: number;
   compareAtFcfa?: number;
   stock: number;

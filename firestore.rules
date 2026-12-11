@@ -100,7 +100,8 @@ service cloud.firestore {
           'active', 'salesCount', 'createdAt'
         ]) &&
         data.keys().hasOnly([
-          'id', 'sku', 'title', 'category', 'priceFcfa', 'compareAtFcfa', 'stock',
+          'id', 'sku', 'title', 'category', 'subCategory', 'targetAudience', 'sizes',
+          'priceFcfa', 'compareAtFcfa', 'stock',
           'storeId', 'ownerId', 'sellerName', 'city', 'description',
           'imageUrl', 'visualVariant', 'condition', 'isNewUnused', 'isOwnProduct',
           'brandOrOrigin', 'active', 'salesCount', 'createdAt'
@@ -108,7 +109,13 @@ service cloud.firestore {
         isValidId(data.id) &&
         data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 40 &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
-        data.category in ['Électronique', 'Mode & Beauté', 'Maison & Cuisine', 'Accessoires'] &&
+        data.category in [
+          'Vêtements', 'Chaussures', 'Sacs & Accessoires', 'Beauté & Soins',
+          'Électronique', 'Maison & Cuisine', 'Mode & Beauté', 'Accessoires'
+        ] &&
+        (!('subCategory' in data) || (data.subCategory is string && data.subCategory.size() <= 60)) &&
+        (!('targetAudience' in data) || data.targetAudience in ['Femme', 'Homme', 'Unisexe']) &&
+        (!('sizes' in data) || (data.sizes is string && data.sizes.size() <= 60)) &&
         data.priceFcfa is number && data.priceFcfa >= 100 && data.priceFcfa <= 50000000 &&
         (!('compareAtFcfa' in data) || (data.compareAtFcfa is number && data.compareAtFcfa >= 0 && data.compareAtFcfa <= 50000000)) &&
         data.stock is number && data.stock >= 0 && data.stock <= 100000 &&
@@ -331,7 +338,8 @@ service cloud.firestore {
               // Action: Edit product fields (must remain brand-new & own product)
               (
                 incoming().diff(existing()).affectedKeys().hasOnly([
-                  'sku', 'title', 'category', 'priceFcfa', 'compareAtFcfa',
+                  'sku', 'title', 'category', 'subCategory', 'targetAudience', 'sizes',
+                  'priceFcfa', 'compareAtFcfa',
                   'stock', 'city', 'description', 'imageUrl', 'visualVariant',
                   'condition', 'isNewUnused', 'isOwnProduct', 'brandOrOrigin',
                   'active', 'sellerName'
