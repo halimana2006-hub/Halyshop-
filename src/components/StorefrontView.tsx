@@ -8,11 +8,9 @@ import {
   Heart,
   Home,
   LayoutGrid,
-  Lock,
   LogIn,
   MapPin,
   Minus,
-  PackageCheck,
   Percent,
   Plus,
   Search,
@@ -79,9 +77,8 @@ const PRIMARY_BTN: Record<AccentTheme, string> = {
   stone: 'bg-[#111827] hover:bg-stone-800 text-white',
 };
 
-const HERO_MODE_BANNER = '/src/assets/images/hero_mode_senegal_1797001232533.jpg';
-const BEAUTY_WELLNESS_BANNER =
-  '/src/assets/images/banner_beaute_bienetre_1797001232326.jpg';
+const HERO_MODE_BANNER = '/assets/catalog/hero_banner.jpg';
+const BEAUTY_WELLNESS_BANNER = '/assets/catalog/beauty_banner.jpg';
 const FAVORITES_STORAGE_KEY = 'halyshop_favorites_v1';
 
 function loadFavorites(): string[] {
@@ -168,19 +165,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     [sellers]
   );
 
-  // Filter category boxes by selected department if narrowed, otherwise all 30
+  // All 30 category boxes in exact order from the screenshot
   const visibleShelfBoxes = useMemo(() => {
-    const base =
-      selectedCategory === 'Tous'
-        ? SHEIN_SHELF_BOXES
-        : SHEIN_SHELF_BOXES.filter((box) =>
-            matchesSheinDepartment(box.category, selectedCategory, box.subCategory)
-          );
-    const list = base.length > 0 ? base : SHEIN_SHELF_BOXES;
-    return showAllCategories ? list : list.slice(0, 12);
-  }, [selectedCategory, showAllCategories]);
+    return showAllCategories ? SHEIN_SHELF_BOXES : SHEIN_SHELF_BOXES.slice(0, 12);
+  }, [showAllCategories]);
 
-  // Match product against any of the 30 category boxes (including legacy alias support)
+  // Match product against any of the 30 category boxes
   const productMatchesBox = (p: Product, box: SheinShelfBox) => {
     const sub = p.subCategory?.toLowerCase() || '';
     if (sub === box.subCategory.toLowerCase()) {
@@ -295,6 +285,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const handleSelectShelfBox = (box: SheinShelfBox) => {
     if (selectedSubCategory === box.subCategory) {
       setSelectedSubCategory('Tous');
+      onSelectCategory('Tous');
     } else {
       onSelectCategory(box.category);
       setSelectedSubCategory(box.subCategory);
@@ -371,261 +362,150 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       : config.heroSubheadline;
 
   return (
-    <div className="pb-24 md:pb-16 bg-gradient-to-b from-[#FFF5EC] via-[#FFFDFB] to-[#FFFFFF]">
-      {/* Slim Non-Sticky Anti-Scam Assurance Strip */}
-      <div className="bg-[#FFF2E6] text-stone-700 border-b border-orange-100">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-1.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-[11px] sm:text-xs">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-medium">
-            <span className="inline-flex items-center gap-1.5 text-emerald-700 font-semibold">
-              <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              100% Articles Neufs Uniquement
-            </span>
-            <span className="text-orange-300 hidden sm:inline">·</span>
-            <span className="inline-flex items-center gap-1.5">
-              <PackageCheck className="w-3.5 h-3.5 text-[#EA580C] shrink-0" aria-hidden="true" />
-              Stock propre vendeur vérifié
-            </span>
-            <span className="text-orange-300 hidden md:inline">·</span>
-            <span className="hidden md:inline-flex items-center gap-1.5">
-              <Lock className="w-3.5 h-3.5 text-stone-500 shrink-0" aria-hidden="true" />
-              Paiement protégé en séquestre jusqu&apos;à livraison
-            </span>
-          </div>
-          <span className="text-[#EA580C] font-semibold">
-            Zéro occasion · Zéro arnaque
-          </span>
-        </div>
-      </div>
-
-      {/* Section 1: Search Bar & Luminous Peach-Orange Hero Banner */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 space-y-5">
-        {/* Search Bar + Quick Audience & Seller Controls */}
-        <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-          <div className="relative flex-1">
-            <Search
-              className="w-4 h-4 text-stone-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Rechercher un produit..."
-              aria-label="Rechercher un produit sur la plateforme"
-              className="w-full pl-11 pr-10 py-3 text-base sm:text-sm bg-[#F5F5F7] border border-stone-200/80 rounded-2xl text-[#111827] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#F97316] transition-colors"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label="Effacer la recherche"
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-stone-400 hover:text-[#111827] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <div className="inline-flex items-center bg-white border border-stone-200 rounded-xl p-1">
-              {(['Tous', 'Femme', 'Homme', 'Enfant'] as const).map((aud) => (
-                <button
-                  key={aud}
-                  type="button"
-                  onClick={() => setSelectedAudience(aud)}
-                  className={`px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                    selectedAudience === aud
-                      ? 'bg-[#F97316] text-white'
-                      : 'text-stone-600 hover:text-[#111827]'
-                  }`}
-                >
-                  {aud}
-                </button>
-              ))}
-            </div>
-
+    <div className="pb-24 md:pb-16 bg-gradient-to-b from-[#FFF5EC] via-[#FFFFFF] to-[#FFFFFF]">
+      {/* Section 1: Clean Search Bar & Hero Banner 1 (Exact Reference Arrangement) */}
+      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-5 space-y-4">
+        {/* Full-Width Rounded Search Bar matching reference */}
+        <div className="relative">
+          <Search
+            className="w-4 h-4 text-stone-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Rechercher un produit..."
+            aria-label="Rechercher un produit sur la plateforme"
+            className="w-full pl-11 pr-10 py-3 text-base sm:text-sm bg-[#F3F3F5] border border-stone-200/70 rounded-2xl text-[#111827] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#F97316] transition-colors"
+          />
+          {searchQuery && (
             <button
               type="button"
-              onClick={onOpenCreateSeller}
-              className={`px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer ${btnAccentClass}`}
+              onClick={() => setSearchQuery('')}
+              aria-label="Effacer la recherche"
+              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-stone-400 hover:text-[#111827] cursor-pointer"
             >
-              Vendre mes articles neufs
+              <X className="w-4 h-4" />
             </button>
-            <button
-              type="button"
-              onClick={onOpenSellerDashboard}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-[#111827] bg-white border border-stone-200 hover:border-[#F97316] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Store className="w-4 h-4 text-[#EA580C]" aria-hidden="true" />
-              <span>Espace vendeur</span>
-            </button>
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={onOpenCustomizeApp}
-                className="inline-flex items-center gap-1.5 px-3 py-2.5 text-xs sm:text-sm font-medium text-stone-700 bg-white border border-stone-200 hover:border-[#F97316] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
-                <span>Personnaliser</span>
-              </button>
-            )}
-          </div>
+          )}
         </div>
 
-        {/* Banner 1: Mode, Beauté & Bien-être (Peach-Orange Gradient Split) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 rounded-2xl overflow-hidden border border-orange-100 bg-gradient-to-r from-[#FFF2E7] via-[#FFE7D4] to-[#FFD5B4] shadow-[0_8px_24px_rgba(249,115,22,0.08)] items-stretch">
-          <div className="lg:col-span-6 p-6 sm:p-8 lg:p-10 flex flex-col justify-center">
-            <p className="text-xs font-semibold text-[#EA580C] mb-1.5">
-              {config.appName} · Achetez mieux, vivez mieux !
-            </p>
+        {/* Banner 1: Mode, Beauté & Bien-être — exact peach-orange gradient + exact portrait */}
+        <div className="grid grid-cols-12 rounded-2xl overflow-hidden border border-orange-100 bg-gradient-to-r from-[#FFF1E6] via-[#FFE6D4] to-[#FFDCC1] shadow-[0_6px_22px_rgba(249,115,22,0.08)] items-stretch">
+          <div className="col-span-6 sm:col-span-5 lg:col-span-6 p-4 sm:p-8 lg:p-10 flex flex-col justify-center">
             <h1
-              className="font-display font-bold text-[#111827] tracking-tight leading-[1.08] mb-2.5"
-              style={{ fontSize: 'clamp(1.75rem, 3.2vw, 2.75rem)', textWrap: 'balance' }}
+              className="font-display font-bold text-[#111827] tracking-tight leading-[1.08] mb-2"
+              style={{ fontSize: 'clamp(1.25rem, 3vw, 2.65rem)', textWrap: 'balance' }}
             >
               {displayHeadline}
             </h1>
-            <p className="text-sm sm:text-base text-stone-700 leading-relaxed mb-5 max-w-md">
+            <p className="text-xs sm:text-sm lg:text-base text-stone-700 leading-snug sm:leading-relaxed mb-4 max-w-sm">
               {displaySubheadline}
             </p>
-            <div className="flex flex-wrap items-center gap-3">
+            <div>
               <a
                 href="#nos-categories"
-                className={`inline-flex items-center gap-2 px-6 py-2.5 text-sm font-semibold rounded-full transition-colors whitespace-nowrap shadow-sm ${btnAccentClass}`}
+                className={`inline-flex items-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold rounded-full transition-colors whitespace-nowrap shadow-sm ${btnAccentClass}`}
               >
                 <span>Découvrir</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
               </a>
-              <button
-                type="button"
-                onClick={() => {
-                  handleSelectDepartment('Vêtements');
-                  document.getElementById('catalogue')?.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className="px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#111827] bg-white/90 hover:bg-white border border-orange-200/80 rounded-full transition-colors cursor-pointer"
-              >
-                Mode &amp; Vêtements
-              </button>
             </div>
           </div>
 
-          <div className="lg:col-span-6 aspect-[16/9] lg:aspect-auto lg:min-h-[280px] bg-[#FFE4CE]">
+          <div className="col-span-6 sm:col-span-7 lg:col-span-6 relative min-h-[175px] sm:min-h-[260px] lg:min-h-[300px] bg-[#FFE6D3]">
             <img
               src={HERO_MODE_BANNER}
               alt="Mode, Beauté & Bien-être sur Halyshop"
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover object-right"
+              className="w-full h-full object-cover object-top sm:object-center"
+            />
+            <div
+              className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-[#FFE5D3] to-transparent"
+              aria-hidden="true"
             />
           </div>
         </div>
       </section>
 
-      {/* Section 2: "Nos catégories" 30-Tile Clean Grid */}
-      <section id="nos-categories" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-7">
-        <div className="bg-white border border-stone-100 rounded-2xl p-4 sm:p-6 shadow-[0_2px_14px_rgba(17,24,39,0.03)] space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-lg sm:text-xl font-bold text-[#111827]">
-              Nos catégories
-            </h2>
+      {/* Section 2: "Nos catégories" + "Voir tout ->" — Exact 30 Photo Cards */}
+      <section id="nos-categories" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-6">
+        <div className="flex items-center justify-between gap-3 mb-3.5">
+          <h2 className="font-display text-lg sm:text-xl font-bold text-[#111827]">
+            Nos catégories
+          </h2>
 
-            <button
-              type="button"
-              onClick={() => {
-                if (selectedCategory !== 'Tous' || selectedSubCategory !== 'Tous') {
-                  onSelectCategory('Tous');
-                  setSelectedSubCategory('Tous');
-                  setShowAllCategories(true);
-                } else {
-                  setShowAllCategories((prev) => !prev);
-                }
-              }}
-              className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-[#EA580C] hover:text-[#C2410C] cursor-pointer whitespace-nowrap"
-            >
-              <span>
-                {selectedCategory !== 'Tous' || selectedSubCategory !== 'Tous'
-                  ? 'Voir tout (30)'
-                  : showAllCategories
-                    ? 'Réduire'
-                    : 'Voir tout'}
-              </span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
-
-          {/* Department Filter Strip */}
-          <div
-            role="tablist"
-            aria-label="Rayons principaux"
-            className="flex items-center gap-1.5 overflow-x-auto pb-1"
+          <button
+            type="button"
+            onClick={() => {
+              if (selectedCategory !== 'Tous' || selectedSubCategory !== 'Tous') {
+                onSelectCategory('Tous');
+                setSelectedSubCategory('Tous');
+                setShowAllCategories(true);
+              } else {
+                setShowAllCategories((prev) => !prev);
+              }
+            }}
+            className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-[#F97316] hover:text-[#EA580C] cursor-pointer whitespace-nowrap"
           >
-            {SHEIN_DEPARTMENTS.map((dept) => {
-              const active = selectedCategory === dept;
-              return (
-                <button
-                  key={dept}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => handleSelectDepartment(dept)}
-                  className={`px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    active
-                      ? 'bg-[#F97316] text-white'
-                      : 'bg-[#F6F6F8] text-stone-700 hover:bg-orange-50 hover:text-[#EA580C]'
-                  }`}
-                >
-                  {dept}
-                </button>
-              );
-            })}
-          </div>
+            <span>
+              {selectedCategory !== 'Tous' || selectedSubCategory !== 'Tous'
+                ? 'Voir tout'
+                : showAllCategories
+                  ? 'Réduire'
+                  : 'Voir tout'}
+            </span>
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
 
-          {/* 30 Clean Category Boxes */}
-          <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
-            {visibleShelfBoxes.map((box) => {
-              const isSelected = selectedSubCategory === box.subCategory;
-              return (
-                <button
-                  key={box.id}
-                  type="button"
-                  onClick={() => handleSelectShelfBox(box)}
-                  className="group flex flex-col items-center text-center cursor-pointer focus-visible:outline-none"
-                >
-                  <div
-                    className={`w-full aspect-square rounded-2xl overflow-hidden transition-all duration-200 ${
-                      isSelected
-                        ? 'ring-2 ring-[#F97316] bg-orange-50/40 shadow-sm'
-                        : 'bg-[#F7F7F9] border border-stone-100 group-hover:border-orange-200 group-hover:shadow-sm'
-                    }`}
-                  >
-                    <CategoryVisual
-                      id={box.id}
-                      label={box.label}
-                      imageUrl={box.imageUrl}
-                    />
-                  </div>
+        {/* Exact 6-column Desktop / 3-column Mobile Grid of Photo+Label Cards */}
+        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2 sm:gap-3">
+          {visibleShelfBoxes.map((box) => {
+            const isSelected = selectedSubCategory === box.subCategory;
+            return (
+              <button
+                key={box.id}
+                type="button"
+                onClick={() => handleSelectShelfBox(box)}
+                className={`group flex flex-col rounded-xl overflow-hidden bg-white border transition-all duration-150 cursor-pointer focus-visible:outline-none ${
+                  isSelected
+                    ? 'border-[#F97316] ring-2 ring-[#F97316] shadow-sm'
+                    : 'border-stone-200/75 hover:border-orange-300 shadow-[0_1px_3px_rgba(17,24,39,0.03)]'
+                }`}
+              >
+                <div className="w-full aspect-[1.06/1] overflow-hidden bg-[#FAF6F6]">
+                  <CategoryVisual
+                    id={box.id}
+                    label={box.label}
+                    imageUrl={box.imageUrl}
+                  />
+                </div>
+                <div className="px-1 py-1.5 min-h-[32px] flex items-center justify-center bg-white w-full">
                   <span
-                    className={`mt-1.5 text-[11px] sm:text-xs font-semibold leading-tight line-clamp-2 ${
+                    className={`text-[10.5px] sm:text-xs font-semibold leading-tight text-center line-clamp-2 ${
                       isSelected ? 'text-[#EA580C]' : 'text-[#111827]'
                     }`}
                   >
                     {box.label}
                   </span>
-                </button>
-              );
-            })}
-          </div>
+                </div>
+              </button>
+            );
+          })}
         </div>
       </section>
 
-      {/* Secondary Promo Banner 2: Beauté & Bien-être */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-        <div className="grid grid-cols-1 lg:grid-cols-12 rounded-2xl overflow-hidden border border-orange-100 bg-gradient-to-r from-[#FFF3EA] via-[#FFE8D6] to-[#FFD8BA] items-stretch">
-          <div className="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-center">
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#111827] tracking-tight mb-1.5">
+      {/* Secondary Promo Banner 2: Prenez soin de vous (Exact Reference Arrangement) */}
+      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-6">
+        <div className="grid grid-cols-12 rounded-2xl overflow-hidden border border-orange-100 bg-gradient-to-r from-[#FFF3EA] via-[#FFE7D4] to-[#FFD5B4] items-stretch">
+          <div className="col-span-6 sm:col-span-5 lg:col-span-6 p-4 sm:p-8 flex flex-col justify-center">
+            <h2 className="font-display text-base sm:text-2xl font-bold text-[#111827] tracking-tight leading-tight mb-1.5">
               Prenez soin de vous
             </h2>
-            <p className="text-sm text-stone-700 mb-4 max-w-md">
-              avec nos produits de beauté et de bien-être — skincare, karité pur &amp;
-              parfums neufs
+            <p className="text-[11px] sm:text-sm text-stone-700 leading-snug mb-3.5 max-w-xs">
+              avec nos produits de beauté et de bien-être
             </p>
             <div>
               <button
@@ -634,35 +514,77 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   handleSelectDepartment('Beauté & Soins');
                   document.getElementById('catalogue')?.scrollIntoView({ behavior: 'smooth' });
                 }}
-                className={`inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-semibold rounded-full transition-colors whitespace-nowrap shadow-sm cursor-pointer ${btnAccentClass}`}
+                className={`inline-flex items-center gap-1.5 sm:gap-2 px-4 sm:px-5 py-2 text-xs sm:text-sm font-semibold rounded-full transition-colors whitespace-nowrap shadow-sm cursor-pointer ${btnAccentClass}`}
               >
                 <span>Découvrir</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
               </button>
             </div>
           </div>
-          <div className="lg:col-span-6 aspect-[16/9] lg:aspect-auto lg:min-h-[210px] bg-[#FFE5D0]">
+
+          <div className="col-span-6 sm:col-span-7 lg:col-span-6 relative min-h-[145px] sm:min-h-[210px] bg-[#FFE7D4]">
             <img
               src={BEAUTY_WELLNESS_BANNER}
-              alt="Produits de beauté, karité et bien-être"
+              alt="Prenez soin de vous avec nos produits de beauté et bien-être"
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover object-center"
+            />
+            <div
+              className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-[#FFE7D4] to-transparent"
+              aria-hidden="true"
             />
           </div>
         </div>
       </section>
 
-      {/* Verified / Active Boutiques Directory Strip */}
-      {activeSellers.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-          <div className="bg-white border border-stone-200/80 rounded-2xl px-4 py-3 flex items-center gap-2 overflow-x-auto">
+      {/* Anti-Scam Trust Strip & Quick Seller / Filter Controls */}
+      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-6 space-y-3">
+        <div className="rounded-xl bg-[#FFF6EE] border border-orange-100 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-stone-700 font-medium">
+            <span className="inline-flex items-center gap-1.5 text-emerald-700 font-semibold">
+              <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+              100% Articles Neufs · Zéro occasion · Paiement sécurisé
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onOpenCreateSeller}
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-full transition-colors cursor-pointer ${btnAccentClass}`}
+            >
+              Vendre mes produits neufs
+            </button>
+            <button
+              type="button"
+              onClick={onOpenSellerDashboard}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#111827] bg-white border border-stone-200 hover:border-[#F97316] rounded-full transition-colors cursor-pointer"
+            >
+              <Store className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
+              <span>Espace vendeur</span>
+            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={onOpenCustomizeApp}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-stone-700 bg-white border border-stone-200 hover:border-[#F97316] rounded-full transition-colors cursor-pointer"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Personnaliser</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Verified Boutiques Directory Strip */}
+        {activeSellers.length > 0 && (
+          <div className="bg-white border border-stone-200/80 rounded-2xl px-4 py-2.5 flex items-center gap-2 overflow-x-auto">
             <span className="text-xs font-semibold text-stone-500 whitespace-nowrap shrink-0">
               Boutiques vérifiées :
             </span>
             <button
               type="button"
               onClick={() => setSelectedStoreId('tous')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              className={`px-3 py-1 text-xs font-semibold rounded-full whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 selectedStoreId === 'tous'
                   ? 'bg-[#F97316] text-white'
                   : 'bg-[#F6F6F8] text-stone-700 hover:bg-orange-50'
@@ -678,7 +600,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   key={s.id}
                   type="button"
                   onClick={() => setSelectedStoreId(selected ? 'tous' : s.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-full whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     selected
                       ? 'bg-[#F97316] text-white'
                       : 'bg-[#F6F6F8] text-stone-700 hover:bg-orange-50'
@@ -700,11 +622,11 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               );
             })}
           </div>
-        </section>
-      )}
+        )}
+      </section>
 
       {/* Section 3: Product Grid */}
-      <section id="catalogue" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-7">
+      <section id="catalogue" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-stone-200/80">
           <div className="flex flex-wrap items-center gap-2 text-xs text-stone-600">
             <span className="font-semibold text-[#111827] text-sm">
@@ -716,17 +638,17 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     ? selectedSubCategory
                     : selectedCategory !== 'Tous'
                       ? selectedCategory
-                      : 'Sélection complète'}
+                      : 'Tous les articles neufs'}
             </span>
             <span className="text-stone-400">·</span>
             <span>
-              {visibleProducts.length} article{visibleProducts.length > 1 ? 's' : ''} neuf
-              {visibleProducts.length > 1 ? 's' : ''}
+              {visibleProducts.length} article{visibleProducts.length > 1 ? 's' : ''}
             </span>
             {(onlyFavorites ||
               onlyPromos ||
               selectedCategory !== 'Tous' ||
-              selectedSubCategory !== 'Tous') && (
+              selectedSubCategory !== 'Tous' ||
+              selectedAudience !== 'Tous') && (
               <button
                 type="button"
                 onClick={resetAllFilters}
@@ -738,10 +660,39 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={selectedCategory}
+              onChange={(e) =>
+                handleSelectDepartment(e.target.value as ProductCategory | 'Tous')
+              }
+              aria-label="Filtrer par rayon"
+              className="px-3 py-1.5 text-xs bg-white border border-stone-200 rounded-xl text-stone-700 focus:outline-none focus:ring-2 focus:ring-[#F97316]"
+            >
+              {SHEIN_DEPARTMENTS.map((dept) => (
+                <option key={dept} value={dept}>
+                  {dept === 'Tous' ? 'Tous les rayons' : dept}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={selectedAudience}
+              onChange={(e) =>
+                setSelectedAudience(e.target.value as TargetAudience | 'Tous')
+              }
+              aria-label="Filtrer par public"
+              className="px-3 py-1.5 text-xs bg-white border border-stone-200 rounded-xl text-stone-700 focus:outline-none focus:ring-2 focus:ring-[#F97316]"
+            >
+              <option value="Tous">Femme, Homme &amp; Enfant</option>
+              <option value="Femme">Femme</option>
+              <option value="Homme">Homme</option>
+              <option value="Enfant">Enfant</option>
+            </select>
+
             <button
               type="button"
               onClick={() => setOnlyPromos((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-xl border transition-colors cursor-pointer ${
                 onlyPromos
                   ? 'bg-[#F97316] text-white border-[#F97316]'
                   : 'bg-white text-stone-700 border-stone-200 hover:border-[#F97316]'
@@ -751,7 +702,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               <span>Promotions</span>
             </button>
 
-            <label className="inline-flex items-center gap-2 px-3 py-2 text-xs font-medium text-stone-700 bg-white border border-stone-200 rounded-xl cursor-pointer select-none">
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-stone-700 bg-white border border-stone-200 rounded-xl cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={onlyVerifiedSellers}
@@ -768,7 +719,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 setSortBy(e.target.value as 'popular' | 'price_asc' | 'price_desc')
               }
               aria-label="Trier les produits"
-              className="px-3 py-2 text-xs sm:text-sm bg-white border border-stone-200 rounded-xl text-stone-700 focus:outline-none focus:ring-2 focus:ring-[#F97316]"
+              className="px-3 py-1.5 text-xs bg-white border border-stone-200 rounded-xl text-stone-700 focus:outline-none focus:ring-2 focus:ring-[#F97316]"
             >
               <option value="popular">Les plus demandés</option>
               <option value="price_asc">Prix croissant</option>
@@ -818,7 +769,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               ) : (
                 <>
                   <p className="font-display text-lg font-semibold text-[#111827] mb-2">
-                    Aucun article dans cette sélection pour l&apos;instant
+                    Aucun article dans cette catégorie pour l&apos;instant
                   </p>
                   <p className="text-sm text-stone-500 mb-6">
                     Essayez une autre catégorie ou réinitialisez vos filtres pour voir
@@ -857,7 +808,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     onClick={() => openModal(product)}
                     className="group bg-white border border-stone-200/80 rounded-2xl overflow-hidden flex flex-col cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(17,24,39,0.07)]"
                   >
-                    <div className="aspect-[3/4] w-full bg-[#F7F7F9] overflow-hidden relative">
+                    <div className="aspect-[3/4] w-full bg-[#FAF6F6] overflow-hidden relative">
                       <ProductVisual
                         imageUrl={product.imageUrl}
                         visualVariant={product.visualVariant}
@@ -951,6 +902,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           {isAdmin && onDeleteProduct && (
                             <button
                               type="button"
+                              disabled={deleting}
                               onClick={async (e) => {
                                 e.stopPropagation();
                                 if (cardConfirmId !== product.id) {
@@ -966,7 +918,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                                 }
                               }}
                               aria-label={`Supprimer ${product.title}`}
-                              className={`px-2 py-2 text-[11px] font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                              className={`px-2 py-2 text-[11px] font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 ${
                                 cardConfirmId === product.id
                                   ? 'bg-red-600 text-white hover:bg-red-700'
                                   : 'bg-red-50 text-red-700 hover:bg-red-100'
@@ -1009,42 +961,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         </div>
       </section>
 
-      {/* Section 4: Seller Onboarding & Protection Footer Banner */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12">
-        <div className="bg-gradient-to-r from-[#FFF0E4] via-[#FFE5D1] to-[#FFD5B5] border border-orange-100 text-[#111827] rounded-2xl p-6 sm:p-8 lg:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="max-w-2xl">
-            <p className="text-xs font-semibold text-[#EA580C] mb-2">
-              Programme Vendeurs Vérifiés · Commission fixe{' '}
-              {Math.round(config.commissionRate * 100)}%
-            </p>
-            <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight mb-2">
-              Vendez vos propres produits neufs sur {config.appName}
-            </h2>
-            <p className="text-sm text-stone-700 leading-relaxed">
-              Classez vos vêtements, chaussures, sacs, parfums et soins dans nos 30
-              catégories dédiées, encaissez par Wave ou Orange Money après livraison.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={onOpenCreateSeller}
-              className="px-5 py-3 text-sm font-semibold text-white bg-[#F97316] hover:bg-[#EA580C] rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
-            >
-              Ouvrir ma boutique
-            </button>
-            <button
-              type="button"
-              onClick={onOpenSellerDashboard}
-              className="px-5 py-3 text-sm font-semibold text-[#111827] bg-white hover:bg-orange-50 border border-orange-200 rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Tableau de bord
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* Mobile Bottom Navigation Bar (compact <= 56px, 100% wired) */}
+      {/* Mobile Bottom Navigation Bar (5 exact items from screenshot, 100% functional) */}
       <nav
         aria-label="Navigation mobile"
         className="md:hidden fixed bottom-0 inset-x-0 z-30 h-14 bg-white/95 backdrop-blur-sm border-t border-stone-200 grid grid-cols-5 items-center px-1"
@@ -1060,7 +977,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             !onlyPromos &&
             selectedCategory === 'Tous' &&
             selectedSubCategory === 'Tous'
-              ? 'text-[#EA580C]'
+              ? 'text-[#F97316]'
               : 'text-stone-500'
           }`}
         >
@@ -1077,7 +994,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           }}
           className={`flex flex-col items-center justify-center h-full gap-0.5 text-[10px] font-semibold cursor-pointer ${
             selectedCategory !== 'Tous' || selectedSubCategory !== 'Tous'
-              ? 'text-[#EA580C]'
+              ? 'text-[#F97316]'
               : 'text-stone-500'
           }`}
         >
@@ -1092,12 +1009,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             setOnlyPromos(false);
             document.getElementById('catalogue')?.scrollIntoView({ behavior: 'smooth' });
           }}
-          className={`relative flex flex-col items-center justify-center h-full gap-0.5 text-[10px] font-semibold cursor-pointer ${
-            onlyFavorites ? 'text-[#EA580C]' : 'text-stone-500'
+          className={`flex flex-col items-center justify-center h-full gap-0.5 text-[10px] font-semibold cursor-pointer ${
+            onlyFavorites ? 'text-[#F97316]' : 'text-stone-500'
           }`}
         >
           <Heart
-            className={`w-4 h-4 ${onlyFavorites ? 'fill-[#EA580C]' : ''}`}
+            className={`w-4 h-4 ${onlyFavorites ? 'fill-[#F97316]' : ''}`}
             aria-hidden="true"
           />
           <span>
@@ -1113,7 +1030,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             document.getElementById('catalogue')?.scrollIntoView({ behavior: 'smooth' });
           }}
           className={`flex flex-col items-center justify-center h-full gap-0.5 text-[10px] font-semibold cursor-pointer ${
-            onlyPromos ? 'text-[#EA580C]' : 'text-stone-500'
+            onlyPromos ? 'text-[#F97316]' : 'text-stone-500'
           }`}
         >
           <Percent className="w-4 h-4" aria-hidden="true" />
@@ -1123,7 +1040,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         <button
           type="button"
           onClick={onOpenSellerDashboard}
-          className="flex flex-col items-center justify-center h-full gap-0.5 text-[10px] font-semibold text-stone-500 hover:text-[#EA580C] cursor-pointer"
+          className="flex flex-col items-center justify-center h-full gap-0.5 text-[10px] font-semibold text-stone-500 hover:text-[#F97316] cursor-pointer"
         >
           <UserIcon className="w-4 h-4" aria-hidden="true" />
           <span>Profil</span>
@@ -1143,7 +1060,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto border border-stone-200 shadow-2xl grid grid-cols-1 md:grid-cols-2"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="aspect-[4/3] md:aspect-auto bg-[#F7F7F9] relative">
+            <div className="aspect-[4/3] md:aspect-auto bg-[#FAF6F6] relative">
               <ProductVisual
                 imageUrl={activeProduct.imageUrl}
                 visualVariant={activeProduct.visualVariant}

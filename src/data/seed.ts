@@ -1,6 +1,6 @@
 import { MarketplaceConfig } from '../types';
 
-export const HERO_IMAGE_URL = '/src/assets/images/hero_mode_senegal_1797001232533.jpg';
+export const HERO_IMAGE_URL = '/assets/catalog/hero_banner.jpg';
 
 export const INITIAL_MARKETPLACE_CONFIG: MarketplaceConfig = {
   appName: 'Ma Boutique',
