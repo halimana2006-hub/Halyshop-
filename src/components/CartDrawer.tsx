@@ -465,6 +465,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         {/* Footer Totals & CTA */}
         {step !== 'confirmed' && detailedItems.length > 0 && (
           <div className="p-6 border-t border-stone-200 bg-stone-50 space-y-4">
+            {step === 'checkout' && (
+              <p className="text-[11px] font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-md px-3 py-2">
+                Protection Anti-Arnaque : articles 100% neufs garantis et fonds bloqués
+                en séquestre jusqu&apos;à livraison.
+              </p>
+            )}
             <div className="space-y-1.5 text-sm">
               <div className="flex justify-between text-stone-600">
                 <span>Sous-total</span>

@@ -1,12 +1,27 @@
 import React, { useMemo, useState } from 'react';
-import { Pencil, Plus, Search, Trash2, X } from 'lucide-react';
-import { Product, ProductCategory, VisualVariant } from '../../types';
+import {
+  AlertTriangle,
+  BadgeCheck,
+  Pencil,
+  Plus,
+  Search,
+  ShieldCheck,
+  Trash2,
+  X,
+} from 'lucide-react';
+import {
+  Product,
+  ProductCategory,
+  StoreVerificationStatus,
+  VisualVariant,
+} from '../../types';
 import { formatFcfa } from '../../utils/format';
 import { ProductVisual } from '../ProductVisual';
 
 interface ProductsPanelProps {
   products: Product[];
   defaultCity: string;
+  verificationStatus: StoreVerificationStatus;
   onAddProduct: (
     input: Omit<
       Product,
@@ -63,6 +78,7 @@ const VISUAL_OPTIONS: {
 export const ProductsPanel: React.FC<ProductsPanelProps> = ({
   products,
   defaultCity,
+  verificationStatus,
   onAddProduct,
   onUpdateProduct,
   onDeleteProduct,
@@ -80,9 +96,15 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
   const [compareAtFcfa, setCompareAtFcfa] = useState('');
   const [stock, setStock] = useState('10');
   const [city, setCity] = useState(defaultCity);
+  const [brandOrOrigin, setBrandOrOrigin] = useState('');
   const [description, setDescription] = useState('');
   const [visualKey, setVisualKey] = useState('img-phone');
   const [customImageData, setCustomImageData] = useState<string | undefined>(undefined);
+  const [confirmOwnProduct, setConfirmOwnProduct] = useState(false);
+  const [confirmNewUnused, setConfirmNewUnused] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const isSuspended = verificationStatus === 'suspendu';
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -98,6 +120,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
   }, [products, search, catFilter]);
 
   const openCreateModal = () => {
+    if (isSuspended) return;
     setEditingProduct(null);
     setTitle('');
     setSku(`SM-${Math.floor(100 + Math.random() * 899)}`);
@@ -106,13 +129,18 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
     setCompareAtFcfa('');
     setStock('12');
     setCity(defaultCity);
+    setBrandOrOrigin('');
     setDescription('');
     setVisualKey('img-phone');
     setCustomImageData(undefined);
+    setConfirmOwnProduct(false);
+    setConfirmNewUnused(false);
+    setFormError(null);
     setModalOpen(true);
   };
 
   const openEditModal = (product: Product) => {
+    if (isSuspended) return;
     setEditingProduct(product);
     setTitle(product.title);
     setSku(product.sku);
@@ -121,7 +149,11 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
     setCompareAtFcfa(product.compareAtFcfa ? String(product.compareAtFcfa) : '');
     setStock(String(product.stock));
     setCity(product.city);
+    setBrandOrOrigin(product.brandOrOrigin || '');
     setDescription(product.description);
+    setConfirmOwnProduct(Boolean(product.isOwnProduct));
+    setConfirmNewUnused(Boolean(product.isNewUnused));
+    setFormError(null);
     const matchPreset = VISUAL_OPTIONS.find(
       (opt) =>
         (product.imageUrl && opt.imageUrl === product.imageUrl) ||
@@ -166,8 +198,21 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
     reader.readAsDataURL(file);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
+
+    if (!title.trim()) {
+      setFormError('Saisissez le nom exact de votre article.');
+      return;
+    }
+    if (!confirmOwnProduct || !confirmNewUnused) {
+      setFormError(
+        'Obligatoire : cochez les 2 attestations confirmant que cet article vous appartient et qu’il est 100% neuf, jamais utilisé.'
+      );
+      return;
+    }
+
     const numericPrice = Math.max(100, parseInt(priceFcfa, 10) || 0);
     const numericCompare = compareAtFcfa ? parseInt(compareAtFcfa, 10) : undefined;
     const numericStock = Math.max(0, parseInt(stock, 10) || 0);
@@ -177,44 +222,89 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
       visualKey === 'custom' && customImageData ? customImageData : preset?.imageUrl;
     const visualVariant = visualKey === 'custom' ? undefined : preset?.visualVariant;
 
-    if (editingProduct) {
-      onUpdateProduct(editingProduct.id, {
-        title: title.trim(),
-        sku: sku.trim(),
-        category,
-        priceFcfa: numericPrice,
-        compareAtFcfa:
-          numericCompare && numericCompare > numericPrice ? numericCompare : undefined,
-        stock: numericStock,
-        city: city.trim(),
-        description: description.trim(),
-        imageUrl,
-        visualVariant,
-      });
-    } else {
-      onAddProduct({
-        title: title.trim(),
-        sku: sku.trim() || `SM-${Math.floor(100 + Math.random() * 899)}`,
-        category,
-        priceFcfa: numericPrice,
-        compareAtFcfa:
-          numericCompare && numericCompare > numericPrice ? numericCompare : undefined,
-        stock: numericStock,
-        city: city.trim() || defaultCity,
-        description:
-          description.trim() ||
-          'Produit disponible en livraison rapide partout au Sénégal.',
-        imageUrl,
-        visualVariant,
-        active: true,
-      });
+    try {
+      if (editingProduct) {
+        await onUpdateProduct(editingProduct.id, {
+          title: title.trim(),
+          sku: sku.trim(),
+          category,
+          priceFcfa: numericPrice,
+          compareAtFcfa:
+            numericCompare && numericCompare > numericPrice ? numericCompare : undefined,
+          stock: numericStock,
+          city: city.trim(),
+          brandOrOrigin: brandOrOrigin.trim() || undefined,
+          description: description.trim(),
+          imageUrl,
+          visualVariant,
+          condition: 'neuf',
+          isNewUnused: true,
+          isOwnProduct: true,
+        });
+      } else {
+        await onAddProduct({
+          title: title.trim(),
+          sku: sku.trim() || `SM-${Math.floor(100 + Math.random() * 899)}`,
+          category,
+          priceFcfa: numericPrice,
+          compareAtFcfa:
+            numericCompare && numericCompare > numericPrice ? numericCompare : undefined,
+          stock: numericStock,
+          city: city.trim() || defaultCity,
+          brandOrOrigin: brandOrOrigin.trim() || undefined,
+          description:
+            description.trim() ||
+            'Article 100% neuf jamais utilisé, disponible en livraison rapide.',
+          imageUrl,
+          visualVariant,
+          condition: 'neuf',
+          isNewUnused: true,
+          isOwnProduct: true,
+          active: true,
+        });
+      }
+      setModalOpen(false);
+    } catch (err) {
+      setFormError(
+        err instanceof Error
+          ? err.message
+          : "Impossible d'enregistrer le produit. Vérifiez vos permissions."
+      );
     }
-
-    setModalOpen(false);
   };
 
   return (
     <div className="space-y-6">
+      {/* Store Verification & Anti-Scam Status Banner */}
+      {isSuspended ? (
+        <div className="p-4 rounded-xl bg-red-50 border border-red-200 flex items-start gap-3">
+          <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="text-xs sm:text-sm text-red-900">
+            <p className="font-bold">Boutique suspendue pour contrôle anti-arnaque</p>
+            <p className="mt-0.5 text-red-700">
+              Vos produits sont masqués de la vitrine et la publication de nouveaux articles
+              est bloquée pendant la vérification de conformité.
+            </p>
+          </div>
+        </div>
+      ) : verificationStatus === 'verifie' ? (
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-3 text-xs text-emerald-900">
+          <BadgeCheck className="w-5 h-5 text-emerald-700 shrink-0" aria-hidden="true" />
+          <span>
+            <strong>Boutique vérifiée</strong> · Règle active : seuls vos propres articles
+            100% neufs et jamais utilisés sont autorisés.
+          </span>
+        </div>
+      ) : (
+        <div className="p-3.5 rounded-xl bg-stone-100 border border-stone-200 flex items-center gap-3 text-xs text-stone-700">
+          <ShieldCheck className="w-5 h-5 text-stone-700 shrink-0" aria-hidden="true" />
+          <span>
+            <strong>Boutique sous contrôle sécurité</strong> · Publiez exclusivement vos
+            propres articles neufs (occasion strictement interdite).
+          </span>
+        </div>
+      )}
+
       {/* Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
@@ -250,11 +340,12 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
 
         <button
           type="button"
+          disabled={isSuspended}
           onClick={openCreateModal}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
         >
           <Plus className="w-4 h-4" aria-hidden="true" />
-          <span>Ajouter un produit</span>
+          <span>Ajouter un produit neuf</span>
         </button>
       </div>
 
@@ -265,6 +356,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
             <thead>
               <tr className="border-b border-stone-200 bg-stone-50 text-xs font-semibold text-stone-600">
                 <th className="py-3 px-4">Article</th>
+                <th className="py-3 px-4">État certifié</th>
                 <th className="py-3 px-4">Catégorie</th>
                 <th className="py-3 px-4 text-right">Prix</th>
                 <th className="py-3 px-4 text-right">Stock</th>
@@ -276,7 +368,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
             <tbody className="divide-y divide-stone-100 text-sm">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-stone-500">
+                  <td colSpan={8} className="py-12 text-center text-stone-500">
                     Aucun article ne correspond à votre recherche.
                   </td>
                 </tr>
@@ -287,7 +379,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                     className="hover:bg-stone-50/70 transition-colors"
                   >
                     <td className="py-3 px-4">
-                      <div className="flex items-center gap-3 min-w-[220px]">
+                      <div className="flex items-center gap-3 min-w-[210px]">
                         <div className="w-12 h-10 rounded-md overflow-hidden bg-stone-100 shrink-0">
                           <ProductVisual
                             imageUrl={product.imageUrl}
@@ -296,7 +388,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                           />
                         </div>
                         <div className="min-w-0">
-                          <p className="font-semibold text-stone-900 truncate max-w-[260px]">
+                          <p className="font-semibold text-stone-900 truncate max-w-[240px]">
                             {product.title}
                           </p>
                           <p className="font-mono text-xs text-stone-500">
@@ -304,6 +396,9 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                           </p>
                         </div>
                       </div>
+                    </td>
+                    <td className="py-3 px-4 text-xs font-semibold text-emerald-700 whitespace-nowrap">
+                      Neuf · Stock propre
                     </td>
                     <td className="py-3 px-4 text-stone-600 whitespace-nowrap">
                       {product.category}
@@ -328,10 +423,11 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                     <td className="py-3 px-4 whitespace-nowrap">
                       <button
                         type="button"
+                        disabled={isSuspended}
                         onClick={() =>
                           onUpdateProduct(product.id, { active: !product.active })
                         }
-                        className={`text-xs font-semibold cursor-pointer ${
+                        className={`text-xs font-semibold cursor-pointer disabled:opacity-40 ${
                           product.active
                             ? 'text-emerald-700 hover:text-emerald-800'
                             : 'text-stone-400 hover:text-stone-600'
@@ -344,9 +440,10 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
+                          disabled={isSuspended}
                           onClick={() => openEditModal(product)}
                           aria-label={`Modifier ${product.title}`}
-                          className="p-1.5 text-stone-500 hover:text-stone-900 rounded-md hover:bg-stone-100 cursor-pointer"
+                          className="p-1.5 text-stone-500 hover:text-stone-900 rounded-md hover:bg-stone-100 cursor-pointer disabled:opacity-40"
                         >
                           <Pencil className="w-4 h-4" />
                         </button>
@@ -382,12 +479,19 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-6 py-4 border-b border-stone-200 flex items-center justify-between">
-              <h3
-                id="product-modal-title"
-                className="font-display text-lg font-bold text-stone-900"
-              >
-                {editingProduct ? 'Modifier le produit' : 'Publier un nouveau produit'}
-              </h3>
+              <div>
+                <h3
+                  id="product-modal-title"
+                  className="font-display text-lg font-bold text-stone-900"
+                >
+                  {editingProduct
+                    ? 'Modifier le produit neuf'
+                    : 'Publier un produit neuf'}
+                </h3>
+                <p className="text-xs text-emerald-700 font-medium">
+                  État imposé : 100% Neuf, jamais utilisé · Stock propre uniquement
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
@@ -398,7 +502,13 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleSave} className="p-6 space-y-4">
+            <form onSubmit={handleSave} noValidate className="p-6 space-y-4">
+              {formError && (
+                <p className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                  {formError}
+                </p>
+              )}
+
               <div>
                 <label
                   htmlFor="prod-title"
@@ -409,15 +519,14 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                 <input
                   id="prod-title"
                   type="text"
-                  required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Ex. Ventilateur Solaire Rechargeable 16 pouces"
-                  className="w-full px-3 py-2 text-sm border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600"
+                  placeholder="Ex. Ventilateur Solaire Rechargeable 16 pouces (Neuf)"
+                  className="w-full px-3 py-2 text-base sm:text-sm border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label
                     htmlFor="prod-cat"
@@ -429,7 +538,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                     id="prod-cat"
                     value={category}
                     onChange={(e) => setCategory(e.target.value as ProductCategory)}
-                    className="w-full px-3 py-2 text-sm bg-white border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600"
+                    className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600"
                   >
                     {CATEGORIES.map((c) => (
                       <option key={c} value={c}>
@@ -451,7 +560,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                     type="text"
                     value={sku}
                     onChange={(e) => setSku(e.target.value)}
-                    className="w-full px-3 py-2 text-sm font-mono border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600"
+                    className="w-full px-3 py-2 text-base sm:text-sm font-mono border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600"
                   />
                 </div>
               </div>
@@ -468,10 +577,9 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                     id="prod-price"
                     type="number"
                     min={100}
-                    required
                     value={priceFcfa}
                     onChange={(e) => setPriceFcfa(e.target.value)}
-                    className="w-full px-3 py-2 text-sm font-mono border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600"
+                    className="w-full px-3 py-2 text-base sm:text-sm font-mono border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600"
                   />
                 </div>
 
@@ -489,7 +597,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                     value={compareAtFcfa}
                     onChange={(e) => setCompareAtFcfa(e.target.value)}
                     placeholder="—"
-                    className="w-full px-3 py-2 text-sm font-mono border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600"
+                    className="w-full px-3 py-2 text-base sm:text-sm font-mono border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600"
                   />
                 </div>
 
@@ -498,35 +606,52 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                     htmlFor="prod-stock"
                     className="block text-xs font-semibold text-stone-700 mb-1"
                   >
-                    Stock
+                    Stock neuf
                   </label>
                   <input
                     id="prod-stock"
                     type="number"
                     min={0}
-                    required
                     value={stock}
                     onChange={(e) => setStock(e.target.value)}
-                    className="w-full px-3 py-2 text-sm font-mono border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600"
+                    className="w-full px-3 py-2 text-base sm:text-sm font-mono border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600"
                   />
                 </div>
               </div>
 
-              <div>
-                <label
-                  htmlFor="prod-city"
-                  className="block text-xs font-semibold text-stone-700 mb-1"
-                >
-                  Ville d&apos;expédition
-                </label>
-                <input
-                  id="prod-city"
-                  type="text"
-                  required
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="prod-city"
+                    className="block text-xs font-semibold text-stone-700 mb-1"
+                  >
+                    Ville d&apos;expédition
+                  </label>
+                  <input
+                    id="prod-city"
+                    type="text"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    className="w-full px-3 py-2 text-base sm:text-sm border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="prod-origin"
+                    className="block text-xs font-semibold text-stone-700 mb-1"
+                  >
+                    Marque ou provenance (opt.)
+                  </label>
+                  <input
+                    id="prod-origin"
+                    type="text"
+                    value={brandOrOrigin}
+                    onChange={(e) => setBrandOrOrigin(e.target.value)}
+                    placeholder="Ex. Atelier Dakar / Scellé d'usine"
+                    className="w-full px-3 py-2 text-base sm:text-sm border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600"
+                  />
+                </div>
               </div>
 
               <div>
@@ -534,15 +659,15 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                   htmlFor="prod-desc"
                   className="block text-xs font-semibold text-stone-700 mb-1"
                 >
-                  Description
+                  Description précise de l&apos;article neuf
                 </label>
                 <textarea
                   id="prod-desc"
                   rows={3}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Caractéristiques, garantie, contenu du colis..."
-                  className="w-full px-3 py-2 text-sm border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600"
+                  placeholder="Caractéristiques, garantie, emballage d'origine scellé..."
+                  className="w-full px-3 py-2 text-base sm:text-sm border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600"
                 />
               </div>
 
@@ -552,7 +677,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                     htmlFor="prod-visual"
                     className="block text-xs font-semibold text-stone-700"
                   >
-                    Visuel produit
+                    Photo réelle de votre produit
                   </label>
                   <label className="text-xs font-semibold text-orange-600 hover:text-orange-700 cursor-pointer">
                     Importer une photo
@@ -568,7 +693,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                   id="prod-visual"
                   value={visualKey}
                   onChange={(e) => setVisualKey(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-white border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600"
+                  className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600"
                 >
                   {VISUAL_OPTIONS.map((opt) => (
                     <option key={opt.id} value={opt.id}>
@@ -579,7 +704,40 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                 </select>
               </div>
 
-              <div className="pt-4 border-t border-stone-200 flex items-center justify-end gap-3">
+              {/* Mandatory Anti-Scam & Brand-New Product Attestations */}
+              <div className="p-3.5 rounded-lg bg-emerald-50/70 border border-emerald-200 space-y-2.5">
+                <p className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+                  Attestations obligatoires (Anti-Arnaque)
+                </p>
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={confirmOwnProduct}
+                    onChange={(e) => setConfirmOwnProduct(e.target.checked)}
+                    className="mt-0.5 rounded border-emerald-400 text-emerald-700 focus:ring-emerald-600"
+                  />
+                  <span className="text-xs text-emerald-950 leading-snug">
+                    Je certifie que cet article <strong>m&apos;appartient directement</strong>{' '}
+                    et se trouve dans mon stock réel.
+                  </span>
+                </label>
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={confirmNewUnused}
+                    onChange={(e) => setConfirmNewUnused(e.target.checked)}
+                    className="mt-0.5 rounded border-emerald-400 text-emerald-700 focus:ring-emerald-600"
+                  />
+                  <span className="text-xs text-emerald-950 leading-snug">
+                    Je certifie qu&apos;il est{' '}
+                    <strong>100% neuf et jamais utilisé</strong> (aucun article
+                    d&apos;occasion ou reconditionné toléré).
+                  </span>
+                </label>
+              </div>
+
+              <div className="pt-3 border-t border-stone-200 flex items-center justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
@@ -591,7 +749,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                   type="submit"
                   className="px-5 py-2 text-sm font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-lg cursor-pointer"
                 >
-                  {editingProduct ? 'Enregistrer' : 'Mettre en vente'}
+                  {editingProduct ? 'Enregistrer' : 'Publier le produit neuf'}
                 </button>
               </div>
             </form>

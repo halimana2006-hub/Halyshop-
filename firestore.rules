@@ -40,6 +40,10 @@ service cloud.firestore {
       );
     }
 
+    function isStoreSuspended(storeId) {
+      return get(/databases/$(database)/documents/stores/$(storeId)).data.get('verificationStatus', 'en_verification') == 'suspendu';
+    }
+
     // 3. Entity Validation Blueprints
     function isValidMarketplaceConfig(data) {
       return data.keys().hasAll([
@@ -61,13 +65,17 @@ service cloud.firestore {
           'id', 'ownerId', 'storeName', 'city', 'description', 'createdAt'
         ]) &&
         data.keys().hasOnly([
-          'id', 'ownerId', 'storeName', 'city', 'description', 'createdAt'
+          'id', 'ownerId', 'storeName', 'city', 'description', 'createdAt',
+          'charterAccepted', 'charterAcceptedAt', 'verificationStatus'
         ]) &&
         isValidId(data.id) &&
         isValidId(data.ownerId) &&
         data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 80 &&
         data.city is string && data.city.size() >= 1 && data.city.size() <= 60 &&
         data.description is string && data.description.size() <= 500 &&
+        (!('charterAccepted' in data) || data.charterAccepted is bool) &&
+        (!('charterAcceptedAt' in data) || data.charterAcceptedAt is timestamp) &&
+        (!('verificationStatus' in data) || data.verificationStatus in ['en_verification', 'verifie', 'suspendu']) &&
         data.createdAt is timestamp;
     }
 
@@ -94,7 +102,8 @@ service cloud.firestore {
         data.keys().hasOnly([
           'id', 'sku', 'title', 'category', 'priceFcfa', 'compareAtFcfa', 'stock',
           'storeId', 'ownerId', 'sellerName', 'city', 'description',
-          'imageUrl', 'visualVariant', 'active', 'salesCount', 'createdAt'
+          'imageUrl', 'visualVariant', 'condition', 'isNewUnused', 'isOwnProduct',
+          'brandOrOrigin', 'active', 'salesCount', 'createdAt'
         ]) &&
         isValidId(data.id) &&
         data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 40 &&
@@ -110,6 +119,10 @@ service cloud.firestore {
         data.description is string && data.description.size() <= 1200 &&
         (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 120000)) &&
         (!('visualVariant' in data) || data.visualVariant in ['watch', 'bag', 'lamp', 'speaker']) &&
+        (!('condition' in data) || data.condition == 'neuf') &&
+        (!('isNewUnused' in data) || data.isNewUnused == true) &&
+        (!('isOwnProduct' in data) || data.isOwnProduct == true) &&
+        (!('brandOrOrigin' in data) || (data.brandOrOrigin is string && data.brandOrOrigin.size() <= 80)) &&
         data.active is bool &&
         data.salesCount is number && data.salesCount >= 0 && data.salesCount <= 1000000 &&
         data.createdAt is timestamp;
@@ -188,6 +201,27 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidReport(data) {
+      return data.keys().hasAll([
+          'id', 'reporterId', 'productId', 'productTitle', 'storeId',
+          'sellerName', 'reason', 'details', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'reporterId', 'productId', 'productTitle', 'storeId',
+          'sellerName', 'reason', 'details', 'status', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.reporterId) &&
+        isValidId(data.productId) &&
+        data.productTitle is string && data.productTitle.size() >= 1 && data.productTitle.size() <= 140 &&
+        isValidId(data.storeId) &&
+        data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 80 &&
+        data.reason in ['article_utilise', 'contrefacon_ou_arnaque', 'produit_non_recu', 'faux_vendeur'] &&
+        data.details is string && data.details.size() >= 5 && data.details.size() <= 500 &&
+        data.status in ['ouvert', 'examine', 'action_prise'] &&
+        data.createdAt is timestamp;
+    }
+
     // 4. Collection Rules
 
     // Marketplace Config
@@ -208,7 +242,7 @@ service cloud.firestore {
         ]);
     }
 
-    // Stores (Public profile + Private PII subcollection)
+    // Stores (Public profile + Anti-scam charter/verification + Private PII subcollection)
     match /stores/{storeId} {
       allow get: if isValidId(storeId);
       allow list: if resource.data.id is string;
@@ -217,6 +251,9 @@ service cloud.firestore {
         isValidStorePublic(incoming()) &&
         incoming().id == storeId &&
         incoming().ownerId == request.auth.uid &&
+        incoming().charterAccepted == true &&
+        incoming().charterAcceptedAt == request.time &&
+        incoming().verificationStatus == 'en_verification' &&
         incoming().createdAt == request.time;
       allow update: if isVerifiedUser() &&
         isValidId(storeId) &&
@@ -255,7 +292,7 @@ service cloud.firestore {
       }
     }
 
-    // Products
+    // Products (Strictly New & Seller-Owned)
     match /products/{productId} {
       allow get: if isValidId(productId) && (
         existing().active == true ||
@@ -270,10 +307,14 @@ service cloud.firestore {
         isValidProduct(incoming()) &&
         incoming().id == productId &&
         incoming().ownerId == request.auth.uid &&
+        incoming().condition == 'neuf' &&
+        incoming().isNewUnused == true &&
+        incoming().isOwnProduct == true &&
         incoming().salesCount == 0 &&
         incoming().createdAt == request.time &&
         exists(/databases/$(database)/documents/stores/$(incoming().storeId)) &&
-        get(/databases/$(database)/documents/stores/$(incoming().storeId)).data.ownerId == request.auth.uid;
+        get(/databases/$(database)/documents/stores/$(incoming().storeId)).data.ownerId == request.auth.uid &&
+        !isStoreSuspended(incoming().storeId);
       allow update: if isVerifiedUser() &&
         isValidId(productId) &&
         isValidProduct(incoming()) &&
@@ -281,16 +322,24 @@ service cloud.firestore {
           isAdmin() ||
           (
             existing().ownerId == request.auth.uid &&
+            !isStoreSuspended(existing().storeId) &&
             incoming().id == existing().id &&
             incoming().ownerId == existing().ownerId &&
             incoming().storeId == existing().storeId &&
             incoming().createdAt == existing().createdAt &&
             (
-              // Action: Edit product fields
-              incoming().diff(existing()).affectedKeys().hasOnly([
-                'sku', 'title', 'category', 'priceFcfa', 'compareAtFcfa',
-                'stock', 'city', 'description', 'imageUrl', 'visualVariant', 'active', 'sellerName'
-              ]) ||
+              // Action: Edit product fields (must remain brand-new & own product)
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'sku', 'title', 'category', 'priceFcfa', 'compareAtFcfa',
+                  'stock', 'city', 'description', 'imageUrl', 'visualVariant',
+                  'condition', 'isNewUnused', 'isOwnProduct', 'brandOrOrigin',
+                  'active', 'sellerName'
+                ]) &&
+                incoming().get('condition', 'neuf') == 'neuf' &&
+                incoming().get('isNewUnused', true) == true &&
+                incoming().get('isOwnProduct', true) == true
+              ) ||
               // Action: Toggle visibility
               incoming().diff(existing()).affectedKeys().hasOnly(['active']) ||
               // Action: Update stock & sales count on order fulfillment
@@ -319,7 +368,8 @@ service cloud.firestore {
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
         exists(/databases/$(database)/documents/stores/$(incoming().storeId)) &&
-        get(/databases/$(database)/documents/stores/$(incoming().storeId)).data.ownerId == incoming().sellerOwnerId;
+        get(/databases/$(database)/documents/stores/$(incoming().storeId)).data.ownerId == incoming().sellerOwnerId &&
+        !isStoreSuspended(incoming().storeId);
       allow update: if isVerifiedUser() &&
         isValidId(orderId) &&
         isValidOrder(incoming()) &&
@@ -361,7 +411,7 @@ service cloud.firestore {
       }
     }
 
-    // Financial Ledger Transactions
+    // Financial Ledger Transactions (Escrow protected)
     match /transactions/{transactionId} {
       allow get: if isVerifiedUser() &&
         isValidId(transactionId) &&
@@ -379,6 +429,7 @@ service cloud.firestore {
           (
             incoming().type == 'retrait' &&
             incoming().sellerOwnerId == request.auth.uid &&
+            !isStoreSuspended(incoming().storeId) &&
             incoming().amountFcfa < 0 &&
             incoming().status == 'valide'
           ) ||
@@ -421,6 +472,31 @@ service cloud.firestore {
       allow delete: if isVerifiedUser() &&
         isValidId(transactionId) &&
         (isAdmin() || (existing().sellerOwnerId == request.auth.uid && existing().status == 'en_cours'));
+    }
+
+    // Customer Anti-Scam Reports
+    match /reports/{reportId} {
+      allow get: if isVerifiedUser() &&
+        isValidId(reportId) &&
+        (isAdmin() || existing().reporterId == request.auth.uid);
+      allow list: if isVerifiedUser() &&
+        (isAdmin() || resource.data.reporterId == request.auth.uid);
+      allow create: if isVerifiedUser() &&
+        isValidId(reportId) &&
+        isValidReport(incoming()) &&
+        incoming().id == reportId &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().status == 'ouvert' &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/products/$(incoming().productId));
+      allow update: if isAdmin() &&
+        isValidId(reportId) &&
+        isValidReport(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().reporterId == existing().reporterId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isAdmin() && isValidId(reportId);
     }
   }
 }

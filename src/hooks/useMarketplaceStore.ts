@@ -33,6 +33,9 @@ import {
   OperationType,
 } from '../firebase';
 import {
+  AntiScamReport,
+  AntiScamReportReason,
+  AntiScamReportStatus,
   CartItem,
   LedgerTransaction,
   MarketplaceConfig,
@@ -42,6 +45,7 @@ import {
   PaymentMethod,
   Product,
   SellerProfile,
+  StoreVerificationStatus,
 } from '../types';
 import { getDeliveryFeeFcfa } from '../utils/format';
 
@@ -63,6 +67,59 @@ function toIsoString(val: unknown): string {
   }
   if (typeof val === 'string') return val;
   return new Date().toISOString();
+}
+
+function parseVerificationStatus(val: unknown): StoreVerificationStatus {
+  if (val === 'verifie' || val === 'suspendu' || val === 'en_verification') {
+    return val;
+  }
+  return 'en_verification';
+}
+
+function mapStoreDoc(id: string, data: Record<string, unknown>): SellerProfile {
+  return {
+    id,
+    ownerId: String(data.ownerId || ''),
+    storeName: String(data.storeName || ''),
+    ownerName: '',
+    city: String(data.city || 'Dakar'),
+    wavePhone: '',
+    orangeMoneyPhone: '',
+    description: String(data.description || ''),
+    charterAccepted: Boolean(data.charterAccepted),
+    verificationStatus: parseVerificationStatus(data.verificationStatus),
+    createdAt: toIsoString(data.createdAt),
+  };
+}
+
+function mapProductDoc(id: string, data: Record<string, unknown>): Product {
+  return {
+    id,
+    sku: String(data.sku || ''),
+    title: String(data.title || ''),
+    category: data.category as Product['category'],
+    priceFcfa: Number(data.priceFcfa || 0),
+    compareAtFcfa:
+      typeof data.compareAtFcfa === 'number' ? data.compareAtFcfa : undefined,
+    stock: Number(data.stock || 0),
+    storeId: String(data.storeId || ''),
+    ownerId: String(data.ownerId || ''),
+    sellerName: String(data.sellerName || ''),
+    city: String(data.city || ''),
+    description: String(data.description || ''),
+    imageUrl: typeof data.imageUrl === 'string' ? data.imageUrl : undefined,
+    visualVariant: data.visualVariant as Product['visualVariant'],
+    condition: 'neuf',
+    isNewUnused: data.isNewUnused !== false,
+    isOwnProduct: data.isOwnProduct !== false,
+    brandOrOrigin:
+      typeof data.brandOrOrigin === 'string' && data.brandOrOrigin.trim()
+        ? data.brandOrOrigin
+        : undefined,
+    active: Boolean(data.active),
+    salesCount: Number(data.salesCount || 0),
+    createdAt: toIsoString(data.createdAt),
+  };
 }
 
 export interface CheckoutPayload {
@@ -93,6 +150,7 @@ export function useMarketplaceStore() {
   const [myProducts, setMyProducts] = useState<Product[]>([]);
   const [sellerOrders, setSellerOrders] = useState<Order[]>([]);
   const [sellerTransactions, setSellerTransactions] = useState<LedgerTransaction[]>([]);
+  const [adminReports, setAdminReports] = useState<AntiScamReport[]>([]);
   const [orderItemsCache, setOrderItemsCache] = useState<Record<string, OrderItem[]>>({});
 
   const [cart, setCart] = useState<CartItem[]>(() => loadCart());
@@ -161,24 +219,11 @@ export function useMarketplaceStore() {
       }
     );
 
-    const storesQuery = query(collection(db, 'stores'), limit(50));
+    const storesQuery = query(collection(db, 'stores'), limit(100));
     const unsubStores = onSnapshot(
       storesQuery,
       (snap) => {
-        const list: SellerProfile[] = snap.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            ownerId: String(data.ownerId || ''),
-            storeName: String(data.storeName || ''),
-            ownerName: '',
-            city: String(data.city || 'Dakar'),
-            wavePhone: '',
-            orangeMoneyPhone: '',
-            description: String(data.description || ''),
-            createdAt: toIsoString(data.createdAt),
-          };
-        });
+        const list = snap.docs.map((d) => mapStoreDoc(d.id, d.data()));
         setPublicStores(list);
       },
       (error) => {
@@ -189,37 +234,12 @@ export function useMarketplaceStore() {
     const productsQuery = query(
       collection(db, 'products'),
       where('active', '==', true),
-      limit(100)
+      limit(120)
     );
     const unsubProducts = onSnapshot(
       productsQuery,
       (snap) => {
-        const list: Product[] = snap.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            sku: String(data.sku || ''),
-            title: String(data.title || ''),
-            category: data.category as Product['category'],
-            priceFcfa: Number(data.priceFcfa || 0),
-            compareAtFcfa:
-              typeof data.compareAtFcfa === 'number'
-                ? data.compareAtFcfa
-                : undefined,
-            stock: Number(data.stock || 0),
-            storeId: String(data.storeId || ''),
-            ownerId: String(data.ownerId || ''),
-            sellerName: String(data.sellerName || ''),
-            city: String(data.city || ''),
-            description: String(data.description || ''),
-            imageUrl:
-              typeof data.imageUrl === 'string' ? data.imageUrl : undefined,
-            visualVariant: data.visualVariant as Product['visualVariant'],
-            active: Boolean(data.active),
-            salesCount: Number(data.salesCount || 0),
-            createdAt: toIsoString(data.createdAt),
-          };
-        });
+        const list = snap.docs.map((d) => mapProductDoc(d.id, d.data()));
         setPublicProducts(list);
         setLoadingPublic(false);
       },
@@ -255,20 +275,7 @@ export function useMarketplaceStore() {
     const unsubMyStores = onSnapshot(
       myStoresQuery,
       (snap) => {
-        const list: SellerProfile[] = snap.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            ownerId: String(data.ownerId || ''),
-            storeName: String(data.storeName || ''),
-            ownerName: '',
-            city: String(data.city || 'Dakar'),
-            wavePhone: '',
-            orangeMoneyPhone: '',
-            description: String(data.description || ''),
-            createdAt: toIsoString(data.createdAt),
-          };
-        });
+        const list = snap.docs.map((d) => mapStoreDoc(d.id, d.data()));
         setMyOwnedStores(list);
       },
       (error) => {
@@ -284,32 +291,7 @@ export function useMarketplaceStore() {
     const unsubMyProds = onSnapshot(
       myProdsQuery,
       (snap) => {
-        const list: Product[] = snap.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            sku: String(data.sku || ''),
-            title: String(data.title || ''),
-            category: data.category as Product['category'],
-            priceFcfa: Number(data.priceFcfa || 0),
-            compareAtFcfa:
-              typeof data.compareAtFcfa === 'number'
-                ? data.compareAtFcfa
-                : undefined,
-            stock: Number(data.stock || 0),
-            storeId: String(data.storeId || ''),
-            ownerId: String(data.ownerId || ''),
-            sellerName: String(data.sellerName || ''),
-            city: String(data.city || ''),
-            description: String(data.description || ''),
-            imageUrl:
-              typeof data.imageUrl === 'string' ? data.imageUrl : undefined,
-            visualVariant: data.visualVariant as Product['visualVariant'],
-            active: Boolean(data.active),
-            salesCount: Number(data.salesCount || 0),
-            createdAt: toIsoString(data.createdAt),
-          };
-        });
+        const list = snap.docs.map((d) => mapProductDoc(d.id, d.data()));
         setMyProducts(list);
       },
       (error) => {
@@ -406,6 +388,44 @@ export function useMarketplaceStore() {
     };
   }, [authReady, uid]);
 
+  // 4. Admin Moderation Reports Listener (strictly gated on authReady && uid && isAdmin)
+  useEffect(() => {
+    if (!authReady || !uid || !isAdmin) {
+      setAdminReports([]);
+      return;
+    }
+
+    const reportsQuery = query(collection(db, 'reports'), limit(100));
+    const unsubReports = onSnapshot(
+      reportsQuery,
+      (snap) => {
+        const list: AntiScamReport[] = snap.docs
+          .map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              reporterId: String(data.reporterId || ''),
+              productId: String(data.productId || ''),
+              productTitle: String(data.productTitle || ''),
+              storeId: String(data.storeId || ''),
+              sellerName: String(data.sellerName || ''),
+              reason: data.reason as AntiScamReportReason,
+              details: String(data.details || ''),
+              status: data.status as AntiScamReportStatus,
+              createdAt: toIsoString(data.createdAt),
+            };
+          })
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        setAdminReports(list);
+      },
+      (error) => {
+        console.error('Failed to load reports:', error);
+      }
+    );
+
+    return unsubReports;
+  }, [authReady, uid, isAdmin]);
+
   // Stores owned by the current authenticated seller
   const myStores = useMemo(() => {
     if (!uid) return [];
@@ -492,8 +512,21 @@ export function useMarketplaceStore() {
     [sellerTransactions, activeSeller]
   );
 
-  // Combined product list for CartDrawer & Storefront (public active + own inactive/drafts if needed)
-  const products = publicProducts;
+  // Hide products from suspended stores on storefront & cart
+  const suspendedStoreIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const s of publicStores) {
+      if (s.verificationStatus === 'suspendu') {
+        ids.add(s.id);
+      }
+    }
+    return ids;
+  }, [publicStores]);
+
+  const products = useMemo(
+    () => publicProducts.filter((p) => !suspendedStoreIds.has(p.storeId)),
+    [publicProducts, suspendedStoreIds]
+  );
 
   const signInWithGoogle = useCallback(async () => {
     setAuthError(null);
@@ -615,7 +648,7 @@ export function useMarketplaceStore() {
       const currentUser = auth.currentUser;
       if (!currentUser || cart.length === 0) return [];
 
-      // Group cart items by storeId
+      // Group cart items by storeId (ignoring any suspended store items)
       const byStore = new Map<
         string,
         {
@@ -626,7 +659,7 @@ export function useMarketplaceStore() {
       >();
 
       for (const ci of cart) {
-        const prod = publicProducts.find((p) => p.id === ci.productId);
+        const prod = products.find((p) => p.id === ci.productId);
         if (!prod) continue;
         const qty = Math.min(ci.quantity, Math.max(1, prod.stock));
         const entry = byStore.get(prod.storeId) || {
@@ -734,7 +767,7 @@ export function useMarketplaceStore() {
             orderId,
             orderReference: reference,
             type: 'vente',
-            label: `Encaissement commande ${reference} (net vendeur)`.slice(0, 200),
+            label: `Séquestre commande ${reference} (net vendeur)`.slice(0, 200),
             channel: payload.paymentMethod,
             amountFcfa: netSellerFcfa,
             status: 'en_cours',
@@ -759,7 +792,7 @@ export function useMarketplaceStore() {
         handleFirestoreError(error, OperationType.WRITE, 'orders');
       }
     },
-    [cart, marketplaceConfig.commissionRate, publicProducts]
+    [cart, marketplaceConfig.commissionRate, products]
   );
 
   const createSeller = useCallback(
@@ -770,9 +803,15 @@ export function useMarketplaceStore() {
       wavePhone: string;
       orangeMoneyPhone: string;
       description: string;
+      charterAccepted: boolean;
     }) => {
       const currentUser = auth.currentUser;
       if (!currentUser) return null;
+      if (!input.charterAccepted) {
+        throw new Error(
+          'Vous devez accepter la charte anti-arnaque (produits propres et 100% neufs uniquement).'
+        );
+      }
 
       const storeId = `store_${Date.now()}`;
       const cleanStoreName = input.storeName.trim().slice(0, 80);
@@ -790,6 +829,9 @@ export function useMarketplaceStore() {
         storeName: cleanStoreName,
         city: cleanCity,
         description: cleanDesc,
+        charterAccepted: true,
+        charterAcceptedAt: serverTimestamp(),
+        verificationStatus: 'en_verification',
         createdAt: serverTimestamp(),
       });
 
@@ -812,6 +854,8 @@ export function useMarketplaceStore() {
           wavePhone: cleanWave,
           orangeMoneyPhone: cleanOm,
           description: cleanDesc,
+          charterAccepted: true,
+          verificationStatus: 'en_verification',
           createdAt: new Date().toISOString(),
         };
         setMyOwnedStores((prev) =>
@@ -832,7 +876,7 @@ export function useMarketplaceStore() {
         const err = error as { code?: string; message?: string };
         if (err.code === 'permission-denied') {
           throw new Error(
-            "Autorisation refusée : vérifiez que votre compte Google possède une adresse e-mail vérifiée et réessayez."
+            "Autorisation refusée : vérifiez que votre compte Google possède une adresse e-mail vérifiée et que la charte anti-arnaque est cochée."
           );
         }
         throw new Error(
@@ -911,6 +955,17 @@ export function useMarketplaceStore() {
       const currentUser = auth.currentUser;
       if (!currentUser || !activeSeller) return null;
 
+      if (activeSeller.verificationStatus === 'suspendu') {
+        throw new Error(
+          'Votre boutique est actuellement suspendue pour contrôle anti-arnaque et ne peut plus publier de produits.'
+        );
+      }
+      if (input.condition !== 'neuf' || !input.isNewUnused || !input.isOwnProduct) {
+        throw new Error(
+          'Seuls vos propres articles 100% neufs et jamais utilisés peuvent être mis en vente.'
+        );
+      }
+
       const productId = `prod_${Date.now()}`;
       const payload: Record<string, unknown> = {
         id: productId,
@@ -924,11 +979,17 @@ export function useMarketplaceStore() {
         sellerName: activeSeller.storeName.slice(0, 80),
         city: (input.city.trim() || activeSeller.city).slice(0, 60),
         description: input.description.trim().slice(0, 1200),
+        condition: 'neuf',
+        isNewUnused: true,
+        isOwnProduct: true,
         active: input.active,
         salesCount: 0,
         createdAt: serverTimestamp(),
       };
 
+      if (input.brandOrOrigin && input.brandOrOrigin.trim()) {
+        payload.brandOrOrigin = input.brandOrOrigin.trim().slice(0, 80);
+      }
       if (
         typeof input.compareAtFcfa === 'number' &&
         input.compareAtFcfa > input.priceFcfa
@@ -970,6 +1031,12 @@ export function useMarketplaceStore() {
     if (patch.city !== undefined) updateData.city = patch.city.trim().slice(0, 60);
     if (patch.description !== undefined)
       updateData.description = patch.description.trim().slice(0, 1200);
+    if ('brandOrOrigin' in patch) {
+      updateData.brandOrOrigin =
+        patch.brandOrOrigin && patch.brandOrOrigin.trim()
+          ? patch.brandOrOrigin.trim().slice(0, 80)
+          : deleteField();
+    }
     if ('imageUrl' in patch) {
       updateData.imageUrl =
         patch.imageUrl && patch.imageUrl.length <= 120000
@@ -982,6 +1049,13 @@ export function useMarketplaceStore() {
         : deleteField();
     }
     if (patch.active !== undefined) updateData.active = patch.active;
+
+    // Enforce strict new & seller-owned attestation when editing fields
+    if (Object.keys(updateData).some((k) => k !== 'active')) {
+      updateData.condition = 'neuf';
+      updateData.isNewUnused = true;
+      updateData.isOwnProduct = true;
+    }
 
     if (Object.keys(updateData).length === 0) return;
 
@@ -1000,6 +1074,73 @@ export function useMarketplaceStore() {
       handleFirestoreError(error, OperationType.DELETE, `products/${id}`);
     }
   }, []);
+
+  const submitScamReport = useCallback(
+    async (input: {
+      product: Product;
+      reason: AntiScamReportReason;
+      details: string;
+    }) => {
+      const currentUser = auth.currentUser;
+      if (!currentUser) {
+        throw new Error('Connectez-vous avec Google pour envoyer un signalement.');
+      }
+      const cleanDetails = input.details.trim().slice(0, 500);
+      if (cleanDetails.length < 5) {
+        throw new Error('Décrivez brièvement le problème (au moins 5 caractères).');
+      }
+      const reportId = `rep_${Date.now()}`;
+      try {
+        await setDoc(doc(db, 'reports', reportId), {
+          id: reportId,
+          reporterId: currentUser.uid,
+          productId: input.product.id,
+          productTitle: input.product.title.slice(0, 140),
+          storeId: input.product.storeId,
+          sellerName: input.product.sellerName.slice(0, 80),
+          reason: input.reason,
+          details: cleanDetails,
+          status: 'ouvert',
+          createdAt: serverTimestamp(),
+        });
+        return reportId;
+      } catch (error) {
+        console.error('Report submission failed:', error);
+        throw new Error(
+          "Impossible d'enregistrer le signalement pour le moment. Réessayez."
+        );
+      }
+    },
+    []
+  );
+
+  const updateStoreVerification = useCallback(
+    async (storeId: string, status: StoreVerificationStatus) => {
+      if (!isAdmin) return;
+      try {
+        await updateDoc(doc(db, 'stores', storeId), {
+          verificationStatus: status,
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `stores/${storeId}`);
+      }
+    },
+    [isAdmin]
+  );
+
+  const updateReportStatus = useCallback(
+    async (reportId: string, status: AntiScamReportStatus) => {
+      if (!isAdmin) return;
+      try {
+        await updateDoc(doc(db, 'reports', reportId), {
+          status,
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `reports/${reportId}`);
+      }
+    },
+    [isAdmin]
+  );
 
   const advanceOrderStatus = useCallback(
     async (orderId: string, nextStatus: OrderStatus) => {
@@ -1131,6 +1272,7 @@ export function useMarketplaceStore() {
       if (
         !currentUser ||
         !activeSeller ||
+        activeSeller.verificationStatus === 'suspendu' ||
         amountFcfa <= 0 ||
         amountFcfa > financialSummary.availableBalance
       ) {
@@ -1204,9 +1346,11 @@ export function useMarketplaceStore() {
     activeSeller,
     setActiveSellerId,
     products,
+    allPublicProducts: publicProducts,
     sellerProducts: activeStoreProducts,
     sellerOrders: activeStoreOrders,
     sellerTransactions: activeStoreTransactions,
+    adminReports,
     cart,
     cartCount,
     financialSummary,
@@ -1219,6 +1363,9 @@ export function useMarketplaceStore() {
     addProduct,
     updateProduct,
     deleteProduct,
+    submitScamReport,
+    updateStoreVerification,
+    updateReportStatus,
     advanceOrderStatus,
     requestPayout,
     createSeller,

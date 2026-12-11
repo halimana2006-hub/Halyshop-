@@ -23,6 +23,18 @@ export type VisualVariant = 'watch' | 'bag' | 'lamp' | 'speaker';
 
 export type AccentTheme = 'orange' | 'emerald' | 'blue' | 'stone';
 
+export type StoreVerificationStatus = 'en_verification' | 'verifie' | 'suspendu';
+
+export type ProductCondition = 'neuf';
+
+export type AntiScamReportReason =
+  | 'article_utilise'
+  | 'contrefacon_ou_arnaque'
+  | 'produit_non_recu'
+  | 'faux_vendeur';
+
+export type AntiScamReportStatus = 'ouvert' | 'examine' | 'action_prise';
+
 export interface MarketplaceConfig {
   appName: string;
   heroHeadline: string;
@@ -40,6 +52,8 @@ export interface SellerProfile {
   wavePhone: string;
   orangeMoneyPhone: string;
   description: string;
+  charterAccepted: boolean;
+  verificationStatus: StoreVerificationStatus;
   createdAt: string;
 }
 
@@ -58,8 +72,25 @@ export interface Product {
   description: string;
   imageUrl?: string;
   visualVariant?: VisualVariant;
+  condition: ProductCondition;
+  isNewUnused: boolean;
+  isOwnProduct: boolean;
+  brandOrOrigin?: string;
   active: boolean;
   salesCount: number;
+  createdAt: string;
+}
+
+export interface AntiScamReport {
+  id: string;
+  reporterId: string;
+  productId: string;
+  productTitle: string;
+  storeId: string;
+  sellerName: string;
+  reason: AntiScamReportReason;
+  details: string;
+  status: AntiScamReportStatus;
   createdAt: string;
 }
 
@@ -123,4 +154,10 @@ export interface LedgerTransaction {
 }
 
 export type AppViewMode = 'storefront' | 'seller';
-export type SellerSection = 'overview' | 'products' | 'orders' | 'payments' | 'settings';
+export type SellerSection =
+  | 'overview'
+  | 'products'
+  | 'orders'
+  | 'payments'
+  | 'settings'
+  | 'moderation';

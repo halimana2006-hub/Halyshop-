@@ -1,5 +1,5 @@
 /**
- * Security rules specification test cases for the "Dirty Dozen" adversarial payloads.
+ * Security rules specification test cases for adversarial anti-scam & RBAC payloads.
  * Intended for verification against @firebase/rules-unit-testing when emulator is present.
  */
 export const DIRTY_DOZEN_PAYLOADS = [
@@ -20,11 +20,19 @@ export const DIRTY_DOZEN_PAYLOADS = [
     expected: 'PERMISSION_DENIED',
   },
   {
-    name: '3. Spoofed ownerId when creating store',
+    name: '3. Spoofed ownerId or self-verified store creation',
     path: 'stores/store_spoof',
     operation: 'create',
     auth: { uid: 'attacker_1', email: 'a@example.com', email_verified: true },
-    payload: { id: 'store_spoof', ownerId: 'victim_uid', storeName: 'Fake', city: 'Dakar', description: '' },
+    payload: {
+      id: 'store_spoof',
+      ownerId: 'victim_uid',
+      storeName: 'Fake',
+      city: 'Dakar',
+      description: '',
+      charterAccepted: true,
+      verificationStatus: 'verifie',
+    },
     expected: 'PERMISSION_DENIED',
   },
   {
@@ -43,15 +51,52 @@ export const DIRTY_DOZEN_PAYLOADS = [
     expected: 'PERMISSION_DENIED',
   },
   {
-    name: '6. Creating product under another seller storeId',
-    path: 'products/prod_hijack',
+    name: '6. Creating used product (condition: occasion or isNewUnused: false)',
+    path: 'products/prod_used',
     operation: 'create',
-    auth: { uid: 'attacker_1', email: 'a@example.com', email_verified: true },
-    payload: { id: 'prod_hijack', ownerId: 'attacker_1', storeId: 'victim_store' },
+    auth: { uid: 'seller_1', email: 's@example.com', email_verified: true },
+    payload: {
+      id: 'prod_used',
+      ownerId: 'seller_1',
+      storeId: 'store_1',
+      condition: 'occasion',
+      isNewUnused: false,
+      isOwnProduct: true,
+    },
     expected: 'PERMISSION_DENIED',
   },
   {
-    name: '7. Updating another seller product price',
+    name: '7. Creating product without own-stock attestation (isOwnProduct: false)',
+    path: 'products/prod_not_owned',
+    operation: 'create',
+    auth: { uid: 'seller_1', email: 's@example.com', email_verified: true },
+    payload: {
+      id: 'prod_not_owned',
+      ownerId: 'seller_1',
+      storeId: 'store_1',
+      condition: 'neuf',
+      isNewUnused: true,
+      isOwnProduct: false,
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '8. Creating product under suspended store or another seller storeId',
+    path: 'products/prod_hijack',
+    operation: 'create',
+    auth: { uid: 'attacker_1', email: 'a@example.com', email_verified: true },
+    payload: {
+      id: 'prod_hijack',
+      ownerId: 'attacker_1',
+      storeId: 'victim_store',
+      condition: 'neuf',
+      isNewUnused: true,
+      isOwnProduct: true,
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '9. Updating another seller product price',
     path: 'products/prod_1',
     operation: 'update',
     auth: { uid: 'attacker_1', email: 'a@example.com', email_verified: true },
@@ -59,14 +104,14 @@ export const DIRTY_DOZEN_PAYLOADS = [
     expected: 'PERMISSION_DENIED',
   },
   {
-    name: '8. Blanket list query on orders without owner/buyer filter',
+    name: '10. Blanket list query on orders without owner/buyer filter',
     path: 'orders',
     operation: 'list',
     auth: { uid: 'seller_1', email: 's@example.com', email_verified: true },
     expected: 'PERMISSION_DENIED',
   },
   {
-    name: '9. Buyer creating order directly with livree status',
+    name: '11. Buyer creating order directly with livree status',
     path: 'orders/ord_forged',
     operation: 'create',
     auth: { uid: 'buyer_1', email: 'b@example.com', email_verified: true },
@@ -74,7 +119,7 @@ export const DIRTY_DOZEN_PAYLOADS = [
     expected: 'PERMISSION_DENIED',
   },
   {
-    name: '10. Reopening terminal livree order back to en_attente',
+    name: '12. Reopening terminal livree order back to en_attente',
     path: 'orders/ord_delivered',
     operation: 'update',
     auth: { uid: 'seller_1', email: 's@example.com', email_verified: true },
@@ -82,18 +127,26 @@ export const DIRTY_DOZEN_PAYLOADS = [
     expected: 'PERMISSION_DENIED',
   },
   {
-    name: '11. Oversized 2KB ID path injection',
+    name: '13. Oversized 2KB ID path injection',
     path: `products/${'a'.repeat(2048)}`,
     operation: 'create',
     auth: { uid: 'seller_1', email: 's@example.com', email_verified: true },
     expected: 'PERMISSION_DENIED',
   },
   {
-    name: '12. Fraudulent positive withdrawal transaction',
+    name: '14. Fraudulent positive withdrawal transaction',
     path: 'transactions/tx_fraud',
     operation: 'create',
     auth: { uid: 'seller_1', email: 's@example.com', email_verified: true },
     payload: { id: 'tx_fraud', type: 'retrait', amountFcfa: 500000 },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '15. Seller reading or dismissing anti-scam report against their store',
+    path: 'reports/rep_1',
+    operation: 'update',
+    auth: { uid: 'seller_1', email: 's@example.com', email_verified: true },
+    payload: { status: 'action_prise' },
     expected: 'PERMISSION_DENIED',
   },
 ];

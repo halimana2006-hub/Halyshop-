@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { User } from 'firebase/auth';
-import { LogIn, X } from 'lucide-react';
+import { LogIn, ShieldCheck, X } from 'lucide-react';
 import { SENEGAL_CITIES } from '../utils/format';
 
 interface CreateSellerModalProps {
@@ -16,6 +16,7 @@ interface CreateSellerModalProps {
     wavePhone: string;
     orangeMoneyPhone: string;
     description: string;
+    charterAccepted: boolean;
   }) => Promise<string | null | undefined>;
 }
 
@@ -33,6 +34,7 @@ export const CreateSellerModal: React.FC<CreateSellerModalProps> = ({
   const [wavePhone, setWavePhone] = useState('+221 77 ');
   const [orangeMoneyPhone, setOrangeMoneyPhone] = useState('+221 77 ');
   const [description, setDescription] = useState('');
+  const [charterAccepted, setCharterAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -75,6 +77,12 @@ export const CreateSellerModal: React.FC<CreateSellerModalProps> = ({
       setFormError('Veuillez saisir le nom du vendeur.');
       return;
     }
+    if (!charterAccepted) {
+      setFormError(
+        'Vous devez accepter la charte anti-arnaque (produits propres et 100% neufs uniquement) pour ouvrir votre boutique.'
+      );
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -86,11 +94,13 @@ export const CreateSellerModal: React.FC<CreateSellerModalProps> = ({
         orangeMoneyPhone: orangeMoneyPhone.trim() || wavePhone.trim(),
         description:
           description.trim() ||
-          `Boutique vendeur basée à ${city}. Livraison rapide au Sénégal.`,
+          `Boutique vendeur basée à ${city}. Articles 100% neufs en stock propre.`,
+        charterAccepted: true,
       });
       if (createdId) {
         setStoreName('');
         setDescription('');
+        setCharterAccepted(false);
         setFormError(null);
         onClose();
       } else {
@@ -127,10 +137,10 @@ export const CreateSellerModal: React.FC<CreateSellerModalProps> = ({
               id="create-seller-title"
               className="font-display text-lg font-bold text-stone-900"
             >
-              Créer une boutique vendeur
+              Ouvrir une boutique vérifiée
             </h2>
             <p className="text-xs text-stone-500">
-              Vendez vos produits et encaissez vos paiements sur votre tableau de bord
+              Vendez uniquement vos propres produits 100% neufs et non utilisés
             </p>
           </div>
           <button
@@ -283,7 +293,42 @@ export const CreateSellerModal: React.FC<CreateSellerModalProps> = ({
                 />
               </div>
 
-              <div className="pt-4 border-t border-stone-200 flex justify-end gap-3">
+              {/* Mandatory Anti-Scam Seller Charter */}
+              <div className="p-3.5 rounded-lg bg-stone-50 border border-stone-200 space-y-2.5">
+                <p className="text-xs font-bold text-stone-900 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+                  Règles strictes Anti-Arnaque (Obligatoire)
+                </p>
+                <ul className="text-[11px] text-stone-600 space-y-1 list-disc pl-4">
+                  <li>
+                    Vous devez publier uniquement <strong>vos propres produits</strong>{' '}
+                    en stock réel.
+                  </li>
+                  <li>
+                    Tous les articles doivent être{' '}
+                    <strong>100% neufs et jamais utilisés</strong> (occasion ou
+                    contrefaçon strictement interdites).
+                  </li>
+                  <li>
+                    Les fonds restent en séquestre jusqu&apos;à la livraison. Toute
+                    tentative d&apos;arnaque entraîne la suspension immédiate.
+                  </li>
+                </ul>
+                <label className="flex items-start gap-2.5 pt-1 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={charterAccepted}
+                    onChange={(e) => setCharterAccepted(e.target.checked)}
+                    className="mt-0.5 rounded border-stone-300 text-orange-600 focus:ring-orange-600"
+                  />
+                  <span className="text-xs font-medium text-stone-800 leading-snug">
+                    J&apos;accepte ces règles : je m&apos;engage à ne vendre que mes
+                    propres produits neufs et jamais utilisés.
+                  </span>
+                </label>
+              </div>
+
+              <div className="pt-3 border-t border-stone-200 flex justify-end gap-3">
                 <button
                   type="button"
                   onClick={onClose}

@@ -16,7 +16,7 @@
     },
     "StorePublic": {
       "title": "StorePublic",
-      "description": "Profil public d'une boutique vendeur (sans PII).",
+      "description": "Profil public d'une boutique vendeur (sans PII), incluant statut de vérification et charte anti-arnaque.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
@@ -24,6 +24,9 @@
         "storeName": { "type": "string", "minLength": 1, "maxLength": 80 },
         "city": { "type": "string", "minLength": 1, "maxLength": 60 },
         "description": { "type": "string", "maxLength": 500 },
+        "charterAccepted": { "type": "boolean" },
+        "charterAcceptedAt": { "type": "string", "format": "date-time" },
+        "verificationStatus": { "type": "string", "enum": ["en_verification", "verifie", "suspendu"] },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "ownerId", "storeName", "city", "description", "createdAt"]
@@ -43,7 +46,7 @@
     },
     "Product": {
       "title": "Product",
-      "description": "Article mis en vente par un vendeur.",
+      "description": "Article 100% neuf appartenant au vendeur, mis en vente sur la marketplace.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
@@ -63,6 +66,10 @@
         "description": { "type": "string", "maxLength": 1200 },
         "imageUrl": { "type": "string", "maxLength": 120000 },
         "visualVariant": { "type": "string", "enum": ["watch", "bag", "lamp", "speaker"] },
+        "condition": { "type": "string", "enum": ["neuf"] },
+        "isNewUnused": { "type": "boolean" },
+        "isOwnProduct": { "type": "boolean" },
+        "brandOrOrigin": { "type": "string", "maxLength": 80 },
         "active": { "type": "boolean" },
         "salesCount": { "type": "number" },
         "createdAt": { "type": "string", "format": "date-time" }
@@ -190,6 +197,38 @@
         "status",
         "createdAt"
       ]
+    },
+    "AntiScamReport": {
+      "title": "AntiScamReport",
+      "description": "Signalement client anti-arnaque (article usagé, contrefaçon, faux vendeur).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "reporterId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "productId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "productTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "storeId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "sellerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "reason": {
+          "type": "string",
+          "enum": ["article_utilise", "contrefacon_ou_arnaque", "produit_non_recu", "faux_vendeur"]
+        },
+        "details": { "type": "string", "minLength": 5, "maxLength": 500 },
+        "status": { "type": "string", "enum": ["ouvert", "examine", "action_prise"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "reporterId",
+        "productId",
+        "productTitle",
+        "storeId",
+        "sellerName",
+        "reason",
+        "details",
+        "status",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -220,6 +259,10 @@
     "/transactions/{transactionId}": {
       "schema": { "$ref": "#/entities/LedgerTransaction" },
       "description": "Journal financier des encaissements et virements vendeurs."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/AntiScamReport" },
+      "description": "Signalements anti-arnaque soumis par les acheteurs."
     }
   }
 }

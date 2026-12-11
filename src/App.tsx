@@ -30,9 +30,11 @@ export default function App() {
     activeSeller,
     setActiveSellerId,
     products,
+    allPublicProducts,
     sellerProducts,
     sellerOrders,
     sellerTransactions,
+    adminReports,
     cart,
     cartCount,
     financialSummary,
@@ -44,6 +46,9 @@ export default function App() {
     addProduct,
     updateProduct,
     deleteProduct,
+    submitScamReport,
+    updateStoreVerification,
+    updateReportStatus,
     advanceOrderStatus,
     requestPayout,
     createSeller,
@@ -92,9 +97,12 @@ export default function App() {
             sellers={sellers}
             loadingPublic={loadingPublic}
             isAdmin={isAdmin}
+            user={user}
             selectedCategory={selectedCategory}
             onSelectCategory={setSelectedCategory}
             onAddToCart={addToCart}
+            onSignIn={signInWithGoogle}
+            onSubmitReport={submitScamReport}
             onDeleteProduct={deleteProduct}
             onOpenSellerDashboard={() => setViewMode('seller')}
             onOpenAddFirstProduct={() => {
@@ -116,6 +124,9 @@ export default function App() {
             onChangeSection={setSellerSection}
             marketplaceConfig={marketplaceConfig}
             sellers={myStores}
+            allStores={sellers}
+            allProducts={allPublicProducts}
+            adminReports={adminReports}
             activeSeller={activeSeller}
             onSelectSeller={setActiveSellerId}
             onOpenCreateSeller={() => setCreateSellerOpen(true)}
@@ -128,6 +139,8 @@ export default function App() {
             onAddProduct={addProduct}
             onUpdateProduct={updateProduct}
             onDeleteProduct={deleteProduct}
+            onUpdateStoreStatus={updateStoreVerification}
+            onUpdateReportStatus={updateReportStatus}
             onAdvanceOrderStatus={advanceOrderStatus}
             onRequestPayout={requestPayout}
             onUpdateProfile={updateSellerProfile}
@@ -139,7 +152,7 @@ export default function App() {
       <footer className="border-t border-stone-200 bg-white mt-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-500">
           <p>
-            {marketplaceConfig.appName} · Dakar, Thiès, Saint-Louis &amp; Régions
+            {marketplaceConfig.appName} · 100% Articles Neufs · Dakar, Thiès, Saint-Louis &amp; Régions
           </p>
           <div className="flex items-center gap-6">
             <button
