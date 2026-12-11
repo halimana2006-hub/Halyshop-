@@ -72,7 +72,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF5F2] text-[#141210]">
+    <div className="min-h-screen flex flex-col bg-[#FFFDFB] text-[#111827]">
       <TopBar
         appName={marketplaceConfig.appName}
         accentTheme={marketplaceConfig.accentTheme}
@@ -149,7 +149,11 @@ export default function App() {
         )}
       </div>
 
-      <footer className="border-t border-stone-200 bg-white mt-auto">
+      <footer
+        className={`border-t border-stone-200 bg-white mt-auto ${
+          viewMode === 'storefront' ? 'pb-16 md:pb-0' : ''
+        }`}
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-500">
           <p>
             {marketplaceConfig.appName} · 100% Articles Neufs · Dakar, Thiès, Saint-Louis &amp; Régions

@@ -114,7 +114,7 @@ service cloud.firestore {
           'Électronique', 'Maison & Cuisine', 'Mode & Beauté', 'Accessoires'
         ] &&
         (!('subCategory' in data) || (data.subCategory is string && data.subCategory.size() <= 60)) &&
-        (!('targetAudience' in data) || data.targetAudience in ['Femme', 'Homme', 'Unisexe']) &&
+        (!('targetAudience' in data) || data.targetAudience in ['Femme', 'Homme', 'Enfant', 'Unisexe']) &&
         (!('sizes' in data) || (data.sizes is string && data.sizes.size() <= 60)) &&
         data.priceFcfa is number && data.priceFcfa >= 100 && data.priceFcfa <= 50000000 &&
         (!('compareAtFcfa' in data) || (data.compareAtFcfa is number && data.compareAtFcfa >= 0 && data.compareAtFcfa <= 50000000)) &&

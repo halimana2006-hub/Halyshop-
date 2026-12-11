@@ -105,6 +105,7 @@ function mapProductDoc(id: string, data: Record<string, unknown>): Product {
     targetAudience:
       data.targetAudience === 'Femme' ||
       data.targetAudience === 'Homme' ||
+      data.targetAudience === 'Enfant' ||
       data.targetAudience === 'Unisexe'
         ? data.targetAudience
         : undefined,

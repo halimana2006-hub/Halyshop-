@@ -59,14 +59,9 @@ const VISUAL_OPTIONS: {
     imageUrl: '/src/assets/images/cat_jogging_1797000208054.jpg',
   },
   {
-    id: 'img-chaussures',
-    label: 'Studio Chaussures',
-    imageUrl: '/src/assets/images/cat_chaussures_1797000208631.jpg',
-  },
-  {
-    id: 'img-sacs',
-    label: 'Studio Sacs & Lunettes',
-    imageUrl: '/src/assets/images/cat_sacs_1797000209334.jpg',
+    id: 'img-voilee',
+    label: 'Studio Femme Voilée / Abaya',
+    imageUrl: '/src/assets/images/cat_femme_voilee_1797001233559.jpg',
   },
   {
     id: 'img-mode',
@@ -74,9 +69,34 @@ const VISUAL_OPTIONS: {
     imageUrl: '/src/assets/images/product_boubou_brode_1796930822068.jpg',
   },
   {
+    id: 'img-chaussures-f',
+    label: 'Studio Chaussures Femme',
+    imageUrl: '/src/assets/images/cat_chaussures_femme_1797001232742.jpg',
+  },
+  {
+    id: 'img-chaussures',
+    label: 'Studio Chaussures Homme',
+    imageUrl: '/src/assets/images/cat_chaussures_1797000208631.jpg',
+  },
+  {
+    id: 'img-sacs',
+    label: 'Studio Sacs à main',
+    imageUrl: '/src/assets/images/cat_sacs_1797000209334.jpg',
+  },
+  {
+    id: 'img-skincare',
+    label: 'Studio Skincare',
+    imageUrl: '/src/assets/images/cat_beaute_skincare_1797001233053.jpg',
+  },
+  {
     id: 'img-karite',
-    label: 'Studio Beauté',
+    label: 'Studio Beurres de Karité',
     imageUrl: '/src/assets/images/product_karite_coffret_1796930822546.jpg',
+  },
+  {
+    id: 'img-parfums',
+    label: 'Studio Parfums',
+    imageUrl: '/src/assets/images/cat_parfums_luxe_1797001233700.jpg',
   },
   {
     id: 'img-phone',
@@ -342,13 +362,13 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
         <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-3 text-xs text-emerald-900">
           <BadgeCheck className="w-5 h-5 text-emerald-700 shrink-0" aria-hidden="true" />
           <span>
-            <strong>Boutique vérifiée</strong> · Classez vos produits neufs par rayon
-            (Chemises, Pantalons, Jogging, Chaussures, etc.).
+            <strong>Boutique vérifiée</strong> · Classez vos produits neufs dans nos 30
+            catégories (Vêtements Homme/Femme/Voilée/Enfants, Chaussures, Beauté, Parfums...).
           </span>
         </div>
       ) : (
-        <div className="p-3.5 rounded-xl bg-white border border-[#EAE0DA] flex items-center gap-3 text-xs text-stone-700">
-          <ShieldCheck className="w-5 h-5 text-stone-700 shrink-0" aria-hidden="true" />
+        <div className="p-3.5 rounded-xl bg-white border border-stone-200 flex items-center gap-3 text-xs text-stone-700">
+          <ShieldCheck className="w-5 h-5 text-orange-600 shrink-0" aria-hidden="true" />
           <span>
             <strong>Boutique sous contrôle sécurité</strong> · Publiez exclusivement vos
             propres articles neufs (occasion strictement interdite).
@@ -370,7 +390,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Rechercher SKU ou article..."
               aria-label="Rechercher un produit du catalogue vendeur"
-              className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-[#EAE0DA] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C81E4B]"
+              className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#F97316]"
             />
           </div>
 
@@ -378,7 +398,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
             value={catFilter}
             onChange={(e) => setCatFilter(e.target.value as ProductCategory | 'Tous')}
             aria-label="Filtrer par catégorie"
-            className="px-3 py-2 text-sm bg-white border border-[#EAE0DA] rounded-lg text-stone-700 focus:outline-none focus:ring-2 focus:ring-[#C81E4B]"
+            className="px-3 py-2 text-sm bg-white border border-stone-200 rounded-lg text-stone-700 focus:outline-none focus:ring-2 focus:ring-[#F97316]"
           >
             <option value="Tous">Tous les rayons</option>
             {SELLER_CATEGORIES.map((c) => (
@@ -393,7 +413,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
           type="button"
           disabled={isSuspended}
           onClick={openCreateModal}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-[#C81E4B] hover:bg-[#A6173D] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-[#F97316] hover:bg-[#EA580C] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
         >
           <Plus className="w-4 h-4" aria-hidden="true" />
           <span>Ajouter un produit neuf</span>
@@ -401,13 +421,13 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
       </div>
 
       {/* Product Table */}
-      <div className="bg-white border border-[#EAE0DA] rounded-xl overflow-hidden">
+      <div className="bg-white border border-stone-200 rounded-xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[#EAE0DA] bg-[#FAF5F2] text-xs font-semibold text-stone-600">
+              <tr className="border-b border-stone-200 bg-orange-50/40 text-xs font-semibold text-stone-600">
                 <th className="py-3 px-4">Article</th>
-                <th className="py-3 px-4">Rayon / Case</th>
+                <th className="py-3 px-4">Rayon / Catégorie</th>
                 <th className="py-3 px-4">État certifié</th>
                 <th className="py-3 px-4 text-right">Prix</th>
                 <th className="py-3 px-4 text-right">Stock</th>
@@ -427,7 +447,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                 filtered.map((product) => (
                   <tr
                     key={product.id}
-                    className="hover:bg-[#FAF5F2]/60 transition-colors"
+                    className="hover:bg-orange-50/30 transition-colors"
                   >
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3 min-w-[210px]">
@@ -439,7 +459,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                           />
                         </div>
                         <div className="min-w-0">
-                          <p className="font-semibold text-[#141210] truncate max-w-[240px]">
+                          <p className="font-semibold text-[#111827] truncate max-w-[240px]">
                             {product.title}
                           </p>
                           <p className="font-mono text-xs text-stone-500">
@@ -457,7 +477,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                     <td className="py-3 px-4 text-xs font-semibold text-emerald-700 whitespace-nowrap">
                       Neuf · Stock propre
                     </td>
-                    <td className="py-3 px-4 text-right font-mono font-semibold text-[#141210] tabular-nums whitespace-nowrap">
+                    <td className="py-3 px-4 text-right font-mono font-semibold text-[#111827] tabular-nums whitespace-nowrap">
                       {formatFcfa(product.priceFcfa)}
                     </td>
                     <td className="py-3 px-4 text-right font-mono tabular-nums whitespace-nowrap">
@@ -497,7 +517,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                           disabled={isSuspended}
                           onClick={() => openEditModal(product)}
                           aria-label={`Modifier ${product.title}`}
-                          className="p-1.5 text-stone-500 hover:text-[#141210] rounded-md hover:bg-stone-100 cursor-pointer disabled:opacity-40"
+                          className="p-1.5 text-stone-500 hover:text-[#111827] rounded-md hover:bg-stone-100 cursor-pointer disabled:opacity-40"
                         >
                           <Pencil className="w-4 h-4" />
                         </button>
@@ -529,14 +549,14 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
           aria-labelledby="product-modal-title"
         >
           <div
-            className="bg-white rounded-xl max-w-xl w-full max-h-[90vh] overflow-y-auto border border-[#EAE0DA] shadow-xl"
+            className="bg-white rounded-xl max-w-xl w-full max-h-[90vh] overflow-y-auto border border-stone-200 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-6 py-4 border-b border-[#EAE0DA] flex items-center justify-between">
+            <div className="px-6 py-4 border-b border-stone-200 flex items-center justify-between">
               <div>
                 <h3
                   id="product-modal-title"
-                  className="font-display text-lg font-bold text-[#141210]"
+                  className="font-display text-lg font-bold text-[#111827]"
                 >
                   {editingProduct
                     ? 'Modifier le produit neuf'
@@ -550,7 +570,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                 type="button"
                 onClick={() => setModalOpen(false)}
                 aria-label="Fermer"
-                className="p-1.5 text-stone-400 hover:text-[#141210] rounded-lg cursor-pointer"
+                className="p-1.5 text-stone-400 hover:text-[#111827] rounded-lg cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -575,8 +595,8 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Ex. Chemise coupe droite en lin blanc (Neuve)"
-                  className="w-full px-3 py-2 text-base sm:text-sm border border-[#EAE0DA] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C81E4B]"
+                  placeholder="Ex. Abaya brodée ou Chemise coupe droite (Neuve)"
+                  className="w-full px-3 py-2 text-base sm:text-sm border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#F97316]"
                 />
               </div>
 
@@ -592,7 +612,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                     id="prod-cat"
                     value={category}
                     onChange={(e) => handleCategoryChange(e.target.value as ProductCategory)}
-                    className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-[#EAE0DA] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C81E4B]"
+                    className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#F97316]"
                   >
                     {SELLER_CATEGORIES.map((c) => (
                       <option key={c} value={c}>
@@ -607,13 +627,13 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                     htmlFor="prod-subcat"
                     className="block text-xs font-semibold text-stone-700 mb-1"
                   >
-                    Case / Type d&apos;article
+                    Catégorie exacte (Nos catégories)
                   </label>
                   <select
                     id="prod-subcat"
                     value={subCategory}
                     onChange={(e) => setSubCategory(e.target.value)}
-                    className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-[#EAE0DA] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C81E4B]"
+                    className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#F97316]"
                   >
                     {availableSubCategories.map((sub) => (
                       <option key={sub} value={sub}>
@@ -636,10 +656,11 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                     id="prod-audience"
                     value={targetAudience}
                     onChange={(e) => setTargetAudience(e.target.value as TargetAudience)}
-                    className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-[#EAE0DA] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C81E4B]"
+                    className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#F97316]"
                   >
                     <option value="Femme">Femme</option>
                     <option value="Homme">Homme</option>
+                    <option value="Enfant">Enfant</option>
                     <option value="Unisexe">Unisexe / Tous</option>
                   </select>
                 </div>
@@ -657,7 +678,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                     value={sizes}
                     onChange={(e) => setSizes(e.target.value)}
                     placeholder="S, M, L ou 39-43"
-                    className="w-full px-3 py-2 text-base sm:text-sm font-mono border border-[#EAE0DA] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C81E4B]"
+                    className="w-full px-3 py-2 text-base sm:text-sm font-mono border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#F97316]"
                   />
                 </div>
 
@@ -673,7 +694,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                     type="text"
                     value={sku}
                     onChange={(e) => setSku(e.target.value)}
-                    className="w-full px-3 py-2 text-base sm:text-sm font-mono border border-[#EAE0DA] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C81E4B]"
+                    className="w-full px-3 py-2 text-base sm:text-sm font-mono border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#F97316]"
                   />
                 </div>
               </div>
@@ -692,7 +713,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                     min={100}
                     value={priceFcfa}
                     onChange={(e) => setPriceFcfa(e.target.value)}
-                    className="w-full px-3 py-2 text-base sm:text-sm font-mono border border-[#EAE0DA] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C81E4B]"
+                    className="w-full px-3 py-2 text-base sm:text-sm font-mono border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#F97316]"
                   />
                 </div>
 
@@ -710,7 +731,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                     value={compareAtFcfa}
                     onChange={(e) => setCompareAtFcfa(e.target.value)}
                     placeholder="—"
-                    className="w-full px-3 py-2 text-base sm:text-sm font-mono border border-[#EAE0DA] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C81E4B]"
+                    className="w-full px-3 py-2 text-base sm:text-sm font-mono border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#F97316]"
                   />
                 </div>
 
@@ -727,7 +748,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                     min={0}
                     value={stock}
                     onChange={(e) => setStock(e.target.value)}
-                    className="w-full px-3 py-2 text-base sm:text-sm font-mono border border-[#EAE0DA] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C81E4B]"
+                    className="w-full px-3 py-2 text-base sm:text-sm font-mono border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#F97316]"
                   />
                 </div>
               </div>
@@ -745,7 +766,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                     type="text"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
-                    className="w-full px-3 py-2 text-base sm:text-sm border border-[#EAE0DA] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C81E4B]"
+                    className="w-full px-3 py-2 text-base sm:text-sm border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#F97316]"
                   />
                 </div>
 
@@ -762,7 +783,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                     value={brandOrOrigin}
                     onChange={(e) => setBrandOrOrigin(e.target.value)}
                     placeholder="Ex. Atelier Dakar / Neuf étiqueté"
-                    className="w-full px-3 py-2 text-base sm:text-sm border border-[#EAE0DA] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C81E4B]"
+                    className="w-full px-3 py-2 text-base sm:text-sm border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#F97316]"
                   />
                 </div>
               </div>
@@ -780,7 +801,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Matière, coupe, pointure, étiquette neuve..."
-                  className="w-full px-3 py-2 text-base sm:text-sm border border-[#EAE0DA] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C81E4B]"
+                  className="w-full px-3 py-2 text-base sm:text-sm border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#F97316]"
                 />
               </div>
 
@@ -792,7 +813,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                   >
                     Photo réelle de votre produit
                   </label>
-                  <label className="text-xs font-semibold text-[#C81E4B] hover:underline cursor-pointer">
+                  <label className="text-xs font-semibold text-[#EA580C] hover:underline cursor-pointer">
                     Importer une photo
                     <input
                       type="file"
@@ -806,7 +827,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                   id="prod-visual"
                   value={visualKey}
                   onChange={(e) => setVisualKey(e.target.value)}
-                  className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-[#EAE0DA] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C81E4B]"
+                  className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#F97316]"
                 >
                   {VISUAL_OPTIONS.map((opt) => (
                     <option key={opt.id} value={opt.id}>
@@ -850,7 +871,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                 </label>
               </div>
 
-              <div className="pt-3 border-t border-[#EAE0DA] flex items-center justify-end gap-3">
+              <div className="pt-3 border-t border-stone-200 flex items-center justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
@@ -860,7 +881,7 @@ export const ProductsPanel: React.FC<ProductsPanelProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 text-sm font-semibold text-white bg-[#C81E4B] hover:bg-[#A6173D] rounded-lg cursor-pointer"
+                  className="px-5 py-2 text-sm font-semibold text-white bg-[#F97316] hover:bg-[#EA580C] rounded-lg cursor-pointer"
                 >
                   {editingProduct ? 'Enregistrer' : 'Publier le produit neuf'}
                 </button>

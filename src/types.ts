@@ -8,7 +8,7 @@ export type ProductCategory =
   | 'Mode & Beauté'
   | 'Accessoires';
 
-export type TargetAudience = 'Femme' | 'Homme' | 'Unisexe';
+export type TargetAudience = 'Femme' | 'Homme' | 'Enfant' | 'Unisexe';
 
 export type PaymentMethod =
   | 'Wave'
