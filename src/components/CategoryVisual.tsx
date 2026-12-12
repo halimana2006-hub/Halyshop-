@@ -12,20 +12,26 @@ export const CategoryVisual: React.FC<CategoryVisualProps> = ({
 }) => {
   const [failed, setFailed] = useState(false);
 
-  if (imageUrl && !failed) {
+  const resolvedUrl =
+    imageUrl && imageUrl.startsWith('/assets/catalog/') && !imageUrl.includes('?')
+      ? `${imageUrl}?v=2`
+      : imageUrl;
+
+  if (resolvedUrl && !failed) {
     return (
       <img
-        src={imageUrl}
+        src={resolvedUrl}
         alt={label}
+        decoding="async"
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
-        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+        className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-110"
       />
     );
   }
 
   return (
-    <div className="w-full h-full flex items-center justify-center p-2 bg-[#FAF7F7] text-[11px] font-semibold text-stone-500 text-center">
+    <div className="w-full h-full flex items-center justify-center p-2 bg-[#FAF7F7] text-[10px] font-semibold text-stone-500 text-center rounded-full">
       {label}
     </div>
   );

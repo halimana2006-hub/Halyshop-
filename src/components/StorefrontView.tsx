@@ -77,8 +77,8 @@ const PRIMARY_BTN: Record<AccentTheme, string> = {
   stone: 'bg-[#111827] hover:bg-stone-800 text-white',
 };
 
-const HERO_MODE_BANNER = '/assets/catalog/hero_banner.jpg';
-const BEAUTY_WELLNESS_BANNER = '/assets/catalog/beauty_banner.jpg';
+const HERO_MODE_BANNER = '/assets/catalog/hero_banner.jpg?v=2';
+const BEAUTY_WELLNESS_BANNER = '/assets/catalog/beauty_banner.jpg?v=2';
 const FAVORITES_STORAGE_KEY = 'halyshop_favorites_v1';
 
 function loadFavorites(): string[] {
@@ -117,7 +117,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const [onlyVerifiedSellers, setOnlyVerifiedSellers] = useState(false);
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [onlyPromos, setOnlyPromos] = useState(false);
-  const [showAllCategories, setShowAllCategories] = useState(true);
+  const [showAllCategories, setShowAllCategories] = useState(false);
   const [sortBy, setSortBy] = useState<'popular' | 'price_asc' | 'price_desc'>('popular');
   const [favoriteIds, setFavoriteIds] = useState<string[]>(() => loadFavorites());
   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
@@ -166,9 +166,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   );
 
   // All 30 category boxes in exact order from the screenshot
-  const visibleShelfBoxes = useMemo(() => {
-    return showAllCategories ? SHEIN_SHELF_BOXES : SHEIN_SHELF_BOXES.slice(0, 12);
-  }, [showAllCategories]);
+  const visibleShelfBoxes = useMemo(() => SHEIN_SHELF_BOXES, []);
 
   // Match product against any of the 30 category boxes
   const productMatchesBox = (p: Product, box: SheinShelfBox) => {
@@ -414,22 +412,23 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             </div>
           </div>
 
-          <div className="col-span-6 sm:col-span-7 lg:col-span-6 relative min-h-[175px] sm:min-h-[260px] lg:min-h-[300px] bg-[#FFE6D3]">
+          <div className="col-span-6 sm:col-span-7 lg:col-span-6 relative min-h-[175px] sm:min-h-[260px] lg:min-h-[300px] bg-[#FFE6D3] overflow-hidden">
             <img
               src={HERO_MODE_BANNER}
               alt="Mode, Beauté & Bien-être sur Halyshop"
+              decoding="async"
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover object-top sm:object-center"
+              className="w-full h-full object-cover object-[76%_18%] sm:object-[78%_20%]"
             />
             <div
-              className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-[#FFE5D3] to-transparent"
+              className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-[#FFE3CE] to-transparent"
               aria-hidden="true"
             />
           </div>
         </div>
       </section>
 
-      {/* Section 2: "Nos catégories" + "Voir tout ->" — Exact 30 Photo Cards */}
+      {/* Section 2: "Nos catégories" — Horizontal Animated Circular Carousel + "Voir tout ->" */}
       <section id="nos-categories" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-6">
         <div className="flex items-center justify-between gap-3 mb-3.5">
           <h2 className="font-display text-lg sm:text-xl font-bold text-[#111827]">
@@ -442,7 +441,6 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               if (selectedCategory !== 'Tous' || selectedSubCategory !== 'Tous') {
                 onSelectCategory('Tous');
                 setSelectedSubCategory('Tous');
-                setShowAllCategories(true);
               } else {
                 setShowAllCategories((prev) => !prev);
               }
@@ -453,48 +451,110 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               {selectedCategory !== 'Tous' || selectedSubCategory !== 'Tous'
                 ? 'Voir tout'
                 : showAllCategories
-                  ? 'Réduire'
+                  ? 'Défilement'
                   : 'Voir tout'}
             </span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Exact 6-column Desktop / 3-column Mobile Grid of Photo+Label Cards */}
-        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2 sm:gap-3">
-          {visibleShelfBoxes.map((box) => {
-            const isSelected = selectedSubCategory === box.subCategory;
-            return (
-              <button
-                key={box.id}
-                type="button"
-                onClick={() => handleSelectShelfBox(box)}
-                className={`group flex flex-col rounded-xl overflow-hidden bg-white border transition-all duration-150 cursor-pointer focus-visible:outline-none ${
-                  isSelected
-                    ? 'border-[#F97316] ring-2 ring-[#F97316] shadow-sm'
-                    : 'border-stone-200/75 hover:border-orange-300 shadow-[0_1px_3px_rgba(17,24,39,0.03)]'
-                }`}
-              >
-                <div className="w-full aspect-[1.06/1] overflow-hidden bg-[#FAF6F6]">
-                  <CategoryVisual
-                    id={box.id}
-                    label={box.label}
-                    imageUrl={box.imageUrl}
-                  />
-                </div>
-                <div className="px-1 py-1.5 min-h-[32px] flex items-center justify-center bg-white w-full">
+        {showAllCategories ? (
+          /* Expanded Circular Grid of all 30 Categories */
+          <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 gap-x-2.5 gap-y-4 py-1">
+            {visibleShelfBoxes.map((box, index) => {
+              const isSelected = selectedSubCategory === box.subCategory;
+              return (
+                <button
+                  key={box.id}
+                  type="button"
+                  onClick={() => handleSelectShelfBox(box)}
+                  className={`group flex flex-col items-center gap-1.5 cursor-pointer focus-visible:outline-none ${
+                    index % 2 === 0 ? 'animate-category-float-a' : 'animate-category-float-b'
+                  }`}
+                >
+                  <div
+                    className={`w-[74px] h-[74px] sm:w-[84px] sm:h-[84px] rounded-full p-[3px] transition-all duration-200 ${
+                      isSelected
+                        ? 'bg-gradient-to-tr from-[#EA580C] via-[#F97316] to-[#FDBA74] shadow-[0_6px_18px_rgba(249,115,22,0.35)] scale-105'
+                        : 'bg-gradient-to-tr from-orange-200 via-white to-orange-100 group-hover:from-[#F97316] group-hover:to-[#FDBA74] shadow-[0_4px_12px_rgba(17,24,39,0.06)]'
+                    }`}
+                  >
+                    <div className="w-full h-full rounded-full overflow-hidden bg-white">
+                      <CategoryVisual
+                        id={box.id}
+                        label={box.label}
+                        imageUrl={box.imageUrl}
+                      />
+                    </div>
+                  </div>
                   <span
-                    className={`text-[10.5px] sm:text-xs font-semibold leading-tight text-center line-clamp-2 ${
-                      isSelected ? 'text-[#EA580C]' : 'text-[#111827]'
+                    className={`text-[11px] font-semibold leading-tight text-center line-clamp-2 max-w-[92px] ${
+                      isSelected ? 'text-[#EA580C]' : 'text-[#111827] group-hover:text-[#EA580C]'
                     }`}
                   >
                     {box.label}
                   </span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          /* Smooth Infinite Horizontal Moving Circular Carousel */
+          <div className="relative category-marquee-wrapper overflow-hidden py-2 -mx-3 px-3 sm:mx-0 sm:px-0">
+            <div
+              className="pointer-events-none absolute inset-y-0 left-0 w-8 sm:w-14 z-10 bg-gradient-to-r from-[#FFFDFB] to-transparent"
+              aria-hidden="true"
+            />
+            <div
+              className="pointer-events-none absolute inset-y-0 right-0 w-8 sm:w-14 z-10 bg-gradient-to-l from-[#FFFDFB] to-transparent"
+              aria-hidden="true"
+            />
+
+            <div className="animate-category-marquee items-start">
+              {[...visibleShelfBoxes, ...visibleShelfBoxes].map((box, idx) => {
+                const isSelected = selectedSubCategory === box.subCategory;
+                const isDuplicate = idx >= visibleShelfBoxes.length;
+                return (
+                  <button
+                    key={`${box.id}-${idx}`}
+                    type="button"
+                    tabIndex={isDuplicate ? -1 : 0}
+                    aria-hidden={isDuplicate ? 'true' : undefined}
+                    onClick={() => handleSelectShelfBox(box)}
+                    className={`group flex flex-col items-center gap-2 shrink-0 w-[94px] sm:w-[112px] px-1.5 cursor-pointer focus-visible:outline-none ${
+                      idx % 2 === 0 ? 'animate-category-float-a' : 'animate-category-float-b'
+                    }`}
+                  >
+                    <div
+                      className={`w-[74px] h-[74px] sm:w-[88px] sm:h-[88px] rounded-full p-[3px] transition-all duration-200 ${
+                        isSelected
+                          ? 'bg-gradient-to-tr from-[#EA580C] via-[#F97316] to-[#FDBA74] shadow-[0_8px_20px_rgba(249,115,22,0.35)] scale-105'
+                          : 'bg-gradient-to-tr from-orange-200 via-white to-orange-100 group-hover:from-[#F97316] group-hover:to-[#FDBA74] shadow-[0_4px_14px_rgba(17,24,39,0.07)]'
+                      }`}
+                    >
+                      <div className="w-full h-full rounded-full overflow-hidden bg-white">
+                        <CategoryVisual
+                          id={box.id}
+                          label={box.label}
+                          imageUrl={box.imageUrl}
+                        />
+                      </div>
+                    </div>
+                    <span
+                      className={`text-[11px] sm:text-xs font-semibold leading-tight text-center line-clamp-2 ${
+                        isSelected
+                          ? 'text-[#EA580C]'
+                          : 'text-[#111827] group-hover:text-[#EA580C]'
+                      }`}
+                    >
+                      {box.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Secondary Promo Banner 2: Prenez soin de vous (Exact Reference Arrangement) */}
@@ -522,15 +582,16 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             </div>
           </div>
 
-          <div className="col-span-6 sm:col-span-7 lg:col-span-6 relative min-h-[145px] sm:min-h-[210px] bg-[#FFE7D4]">
+          <div className="col-span-6 sm:col-span-7 lg:col-span-6 relative min-h-[145px] sm:min-h-[210px] bg-[#FFE7D4] overflow-hidden">
             <img
               src={BEAUTY_WELLNESS_BANNER}
               alt="Prenez soin de vous avec nos produits de beauté et bien-être"
+              decoding="async"
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover object-center"
+              className="w-full h-full object-cover object-[72%_28%] sm:object-[68%_30%]"
             />
             <div
-              className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-[#FFE7D4] to-transparent"
+              className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-[#FFE7D4] to-transparent"
               aria-hidden="true"
             />
           </div>

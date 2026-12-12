@@ -36,6 +36,56 @@
   font-variant-numeric: tabular-nums;
 }
 
+@keyframes category-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes category-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+.animate-category-marquee {
+  display: flex;
+  width: max-content;
+  animation: category-marquee 58s linear infinite;
+  will-change: transform;
+}
+
+.category-marquee-wrapper:hover .animate-category-marquee,
+.category-marquee-wrapper:focus-within .animate-category-marquee,
+.category-marquee-wrapper:active .animate-category-marquee {
+  animation-play-state: paused;
+}
+
+.animate-category-float-a {
+  animation: category-float 3.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-category-float-b {
+  animation: category-float 4.4s ease-in-out -1.9s infinite;
+  will-change: transform;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
